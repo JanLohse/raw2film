@@ -6,7 +6,7 @@ import queue
 import threading
 import time
 
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QAbstractAnimation,
     QEasingCurve,
     QObject,
@@ -14,14 +14,14 @@ from PyQt6.QtCore import (
     QPropertyAnimation,
     QSize,
     Qt,
-    pyqtSignal,
-    pyqtSlot,
+    Signal,
+    Slot,
 )
-from PyQt6.QtGui import (
+from PySide6.QtGui import (
     QColor,
     QIcon,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QGridLayout,
@@ -45,14 +45,14 @@ logger = logging.getLogger(__name__)
 class CpuWorker(QObject):
     """Run CPU processing tasks in a Qt worker thread."""
 
-    progress = pyqtSignal(str, int)
-    finished = pyqtSignal()
+    progress = Signal(str, int)
+    finished = Signal()
 
     def __init__(self):  # noqa: D107
         super().__init__()
         self._is_canceled = False
 
-    @pyqtSlot()
+    @Slot()
     def cancel(self):
         """Cancel pending CPU worker tasks."""
         self._is_canceled = True
@@ -78,15 +78,15 @@ class CpuWorker(QObject):
 class GpuWorker(QObject):
     """Run GPU processing tasks with a CPU producer thread."""
 
-    progress = pyqtSignal(str, int)
-    finished = pyqtSignal()
+    progress = Signal(str, int)
+    finished = Signal()
 
     def __init__(self):  # noqa: D107
         super().__init__()
         self._is_canceled = False
         self.payload_queue = None
 
-    @pyqtSlot()
+    @Slot()
     def cancel(self):
         """Cancel pending GPU worker tasks and stop the producer."""
         self._is_canceled = True
@@ -230,7 +230,7 @@ class SidebarGroup(QWidget):
         self.setMaximumHeight(collapsed_height + content_height)
         self.content_area.setMaximumHeight(content_height)
 
-    @pyqtSlot()
+    @Slot()
     def on_pressed(self):
         """Toggle the sidebar group open or collapsed."""
         checked = self.toggle_button.isChecked()
@@ -324,7 +324,7 @@ class ImageInfoWidget(QWidget):
             self.layout.addWidget(val_label, i, 1)
             self.labels[key] = val_label
 
-    @pyqtSlot(dict, str, str)
+    @Slot(dict, str, str)
     def update_info(self, metadata, cam_str, lens_str):
         """Populate metadata labels for the selected image."""
         if not metadata:

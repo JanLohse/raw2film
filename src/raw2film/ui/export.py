@@ -7,15 +7,15 @@ import time
 from functools import partial
 
 from PIL import Image
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     Qt,
     QThread,
     QTimer,
 )
-from PyQt6.QtGui import (
+from PySide6.QtGui import (
     QIntValidator,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QDialog,

@@ -2,13 +2,13 @@
 
 import lensfunpy
 import numpy as np
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QRegularExpression,
 )
-from PyQt6.QtGui import (
+from PySide6.QtGui import (
     QRegularExpressionValidator,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
     QSizePolicy,

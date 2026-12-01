@@ -5,8 +5,8 @@ import io
 
 import rawpy
 from PIL import Image, ImageOps
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, QThreadPool, QTimer, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtGui import (
     QImage,
     QKeySequence,
     QPainter,
@@ -15,7 +15,7 @@ from PyQt6.QtGui import (
     QShortcut,
     QWheelEvent,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QGraphicsDropShadowEffect,
@@ -191,11 +191,11 @@ class Thumbnail(QFrame):
 class ImageBar(QScrollArea):
     """A vertical scrollable image selector bar."""
 
-    image_changed = pyqtSignal(str)
+    image_changed = Signal(str)
     """The selected image has changed."""
-    copy_settings = pyqtSignal(str)
+    copy_settings = Signal(str)
     """Settings are to be copied between images."""
-    images_empty = pyqtSignal()
+    images_empty = Signal()
     """Emitted when the image list becomes empty after closing images."""
 
     def __init__(self):  # noqa: D107

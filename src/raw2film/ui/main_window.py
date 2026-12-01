@@ -6,21 +6,21 @@ import exiftool
 import numpy as np
 import wgpu
 from PIL import ImageCms
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QEvent,
     QSettings,
     QSize,
     QThreadPool,
     QTimer,
-    pyqtSignal,
+    Signal,
 )
-from PyQt6.QtGui import (
+from PySide6.QtGui import (
     QAction,
     QIcon,
     QImage,
     QShortcut,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QMainWindow,
@@ -61,9 +61,9 @@ class MainWindow(
 ):
     """The main window of raw2film."""
 
-    ui_update = pyqtSignal(dict)
+    ui_update = Signal(dict)
 
-    info_update = pyqtSignal(dict, str, str)
+    info_update = Signal(dict, str, str)
 
     """The UI has updated."""
 

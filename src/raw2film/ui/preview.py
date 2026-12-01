@@ -3,7 +3,7 @@
 import logging
 
 import numpy as np
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QTimer,
 )
 from spectral_film_lut.ui.widgets.controls import (

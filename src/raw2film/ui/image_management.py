@@ -4,10 +4,10 @@ import logging
 import os
 import time
 
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     Qt,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
     QMessageBox,

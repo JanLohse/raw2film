@@ -1,6 +1,6 @@
 """Connect the main window controls to their handlers."""
 
-from PyQt6.QtGui import (
+from PySide6.QtGui import (
     QKeySequence,
     QShortcut,
 )

@@ -7,10 +7,10 @@ from pathlib import Path
 
 import PIL.ImageCms
 from PIL import ImageCms
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QTimer,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QFileDialog,
     QMessageBox,
 )
