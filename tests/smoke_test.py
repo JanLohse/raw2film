@@ -5,6 +5,8 @@ from spectral_film_lut.__main__ import run
 
 
 @pytest.mark.smoke
+@pytest.mark.filterwarnings("ignore::colour.utilities.verbose.ColourRuntimeWarning")
+@pytest.mark.filterwarnings("ignore::colour.utilities.verbose.ColourUsageWarning")
 def test_application_smoke() -> None:
     """Start the application headlessly and confirm it exits cleanly."""
     with pytest.raises(SystemExit) as exit_info:
