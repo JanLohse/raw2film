@@ -1,19 +1,19 @@
 """The main GPU processing implementation."""
 
+import contextlib
 import math
 import random
 import struct
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import wgpu
 from PIL import Image, ImageCms
-from spectral_film_lut.color_space import GAMMA_KEYS
 from spectral_film_lut.config import DEFAULT_DTYPE
+from spectral_film_lut.core.color_space import GAMMA_KEYS
+from spectral_film_lut.core.utils import create_lut
 from spectral_film_lut.film_spectral import FilmSpectral
-from spectral_film_lut.grain_generation import grain_kernel
-from spectral_film_lut.utils import create_lut
+from spectral_film_lut.ui.grain_generation import grain_kernel
 from wgpu import TextureUsage, get_default_device
 
 from raw2film import effects
@@ -34,20 +34,30 @@ from raw2film.utils import (
 class GpuTexture:
     """Wrapper for GPU texture to make usage easier."""
 
-    def __init__(self, device, size, format=wgpu.TextureFormat.rgba16float):
+    def __init__(
+        self,
+        device,
+        size,
+        format=wgpu.TextureFormat.rgba16float,
+        usage=None,
+    ):
+        """Create a texture with the requested size, format, and usage."""
         self.device = device
         self.size = size
 
-        self.texture = device.create_texture(
-            size={"width": size[0], "height": size[1], "depth_or_array_layers": 1},
-            format=format,
-            usage=(
+        if usage is None:
+            usage = (
                 TextureUsage.TEXTURE_BINDING
                 | TextureUsage.COPY_DST
                 | TextureUsage.RENDER_ATTACHMENT
                 | TextureUsage.STORAGE_BINDING
                 | TextureUsage.COPY_SRC
-            ),
+            )
+
+        self.texture = device.create_texture(
+            size={"width": size[0], "height": size[1], "depth_or_array_layers": 1},
+            format=format,
+            usage=usage,
         )
 
         self.view = self.texture.create_view()
@@ -70,7 +80,7 @@ class GpuTexture:
 class GpuProcessor:
     """The main GPU processing implementation."""
 
-    def __init__(self, cameras, lenses):
+    def __init__(self, cameras, lenses):  # noqa: D107
         self.device = get_default_device()
         self.queue = self.device.queue
 
@@ -89,15 +99,11 @@ class GpuProcessor:
 
         copy_to_int_shader_path = Path(__file__).parent / "shaders/copy_to_int.wgsl"
         copy_to_int_shader_code = copy_to_int_shader_path.read_text()
-        copy_to_int_shader = self.device.create_shader_module(
-            code=copy_to_int_shader_code
-        )
+        copy_to_int_shader = self.device.create_shader_module(code=copy_to_int_shader_code)
 
         convolution_shader_path = Path(__file__).parent / "shaders/convolution.wgsl"
         convolution_shader_code = convolution_shader_path.read_text()
-        convolution_shader = self.device.create_shader_module(
-            code=convolution_shader_code
-        )
+        convolution_shader = self.device.create_shader_module(code=convolution_shader_code)
 
         noise_shader_path = Path(__file__).parent / "shaders/noise.wgsl"
         noise_shader_code = noise_shader_path.read_text()
@@ -119,13 +125,9 @@ class GpuProcessor:
         scale_shader_code = scale_shader_path.read_text()
         scale_shader = self.device.create_shader_module(code=scale_shader_code)
 
-        highlight_burn_shader_path = (
-            Path(__file__).parent / "shaders/highlight_burn.wgsl"
-        )
+        highlight_burn_shader_path = Path(__file__).parent / "shaders/highlight_burn.wgsl"
         highlight_burn_shader_code = highlight_burn_shader_path.read_text()
-        highlight_burn_shader = self.device.create_shader_module(
-            code=highlight_burn_shader_code
-        )
+        highlight_burn_shader = self.device.create_shader_module(code=highlight_burn_shader_code)
 
         # create pipelines
         self.pipeline_lut_1d = self.device.create_compute_pipeline(
@@ -192,13 +194,15 @@ class GpuProcessor:
         self.tex_hist_out = None
 
         self.tex_lut_1d = None
+        self.tex_lut_1d_adjusted = None
         self.tex_lut_2d = None
         self.tex_lut_3d = None
         self.tex_lut_grain = None
-        self.color_masking_matrix = None
+        self.dye_inhibition_matrix = None
 
         self.buffer_params_lut_1d = None
-        self.buffer_color_masking_matrix = None
+        self.buffer_params_lut_1d_adjusted = None
+        self.buffer_dye_inhibition_matrix = None
         self.buffer_params_grain = None
         # Multiplier for grain intensity (used by GPU shaders). Default 1.0
         self.grain_intensity = 1.0
@@ -258,13 +262,18 @@ class GpuProcessor:
 
         self.cameras = cameras
         self.lenses = lenses
+        self._raw_image_cache = {}
 
         self._create_histogram_buffers()
 
-    @lru_cache
     def load_raw_image_cached(self, src, cam=None, lens=None, half_size: bool = True):
         """Load images and cache previous requests."""
-        return self.load_raw_image(src, cam, lens, half_size)
+        cache_key = (src, cam, lens, half_size)
+        if cache_key not in self._raw_image_cache:
+            self._raw_image_cache[cache_key] = self.load_raw_image(src, cam, lens, half_size)
+            if len(self._raw_image_cache) > 32:
+                del self._raw_image_cache[next(iter(self._raw_image_cache))]
+        return self._raw_image_cache[cache_key]
 
     def load_raw_image(self, src, cam=None, lens=None, half_size: bool = True):
         """Load an image and apply lens correction."""
@@ -284,7 +293,7 @@ class GpuProcessor:
     def _ensure_image_texture(
         self,
         image: np.ndarray,
-        canvas_resolution: None | tuple[int, int] = None,
+        canvas_resolution: tuple[int, int] | None = None,
     ):
         """Set up textures and load image to GPU."""
         h, w = image.shape[:2]
@@ -298,7 +307,10 @@ class GpuProcessor:
             or self.tex_int_out.size != canvas_resolution
         ):
             self.tex_input = GpuTexture(
-                self.device, (w, h), format=wgpu.TextureFormat.rgba32float
+                self.device,
+                (w, h),
+                format=wgpu.TextureFormat.rgba32float,
+                usage=TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST,
             )
             self.tex_a = GpuTexture(self.device, (w, h))
             self.tex_b = GpuTexture(self.device, (w, h))
@@ -309,16 +321,21 @@ class GpuProcessor:
 
         self.tex_input.upload(self.queue, image)
 
-    def _ensure_lut_1d(self, lut: np.ndarray, apply_log: bool):
-        """Set up 1D LUT texture and update parameters buffer."""
+    def _ensure_lut_1d(self, lut: np.ndarray, apply_log: bool, adjusted: bool = False):
+        """Set up a density-curve LUT texture and update its parameters."""
         size = lut.shape[1]
-        if self.tex_lut_1d is None or size != self.tex_lut_1d.size[0]:
-            self.tex_lut_1d = self.device.create_texture(
+        texture_attr = "tex_lut_1d_adjusted" if adjusted else "tex_lut_1d"
+        view_attr = "tex_lut_1d_adjusted_view" if adjusted else "tex_lut_1d_view"
+        params_attr = "buffer_params_lut_1d_adjusted" if adjusted else "buffer_params_lut_1d"
+        texture = getattr(self, texture_attr)
+        if texture is None or size != texture.size[0]:
+            texture = self.device.create_texture(
                 size=(size, 1, 1),
                 format=wgpu.TextureFormat.rgba16float,
                 usage=(wgpu.TextureUsage.TEXTURE_BINDING | wgpu.TextureUsage.COPY_DST),
             )
-            self.tex_lut_1d_view = self.tex_lut_1d.create_view()
+            setattr(self, texture_attr, texture)
+            setattr(self, view_attr, texture.create_view())
 
         lut_rgba = np.ones((size, 4), dtype=np.float32)
         lut_rgba[..., 0:3] = lut[1:, ...].T
@@ -334,17 +351,18 @@ class GpuProcessor:
         apply_log_val = 1 if apply_log else 0
         params_lut_1d = struct.pack("fffI", xp_min, xp_max, inv_range, apply_log_val)
 
-        if self.buffer_params_lut_1d is None:
-            self.buffer_params_lut_1d = self.device.create_buffer_with_data(
+        buffer = getattr(self, params_attr)
+        if buffer is None:
+            buffer = self.device.create_buffer_with_data(
                 data=params_lut_1d,
                 usage=wgpu.BufferUsage.UNIFORM | wgpu.BufferUsage.COPY_DST,
             )
         else:
-            # Update existing uniform buffer on host parameter change
-            self.queue.write_buffer(self.buffer_params_lut_1d, 0, params_lut_1d)
+            self.queue.write_buffer(buffer, 0, params_lut_1d)
+        setattr(self, params_attr, buffer)
 
         self.queue.write_texture(
-            {"texture": self.tex_lut_1d},
+            {"texture": texture},
             lut_rgba_16,
             {
                 "bytes_per_row": size * 4 * 2,
@@ -357,16 +375,14 @@ class GpuProcessor:
             },
         )
 
-    def _ensure_color_masking_matrix(self, matrix: np.ndarray):
-        """Set up color masking matrix as uniform buffer."""
-        # Keep the CPU row-vector convention: the shader applies the matrix
-        # directly via per-channel dot products, so no extra transpose here.
+    def _ensure_dye_inhibition_matrix(
+        self, matrix: np.ndarray, d_max: np.ndarray, positive_film: bool
+    ):
+        """Upload the dye-inhibition matrix and film density limits."""
         matrix_f32 = matrix.astype(np.float32, copy=False)
-
-        # Pack as 3 rows of 4 floats each (16 bytes per row for alignment)
-        # Structure: f32, f32, f32, u32 (padding) per row
+        d_max_f32 = np.asarray(d_max, dtype=np.float32).reshape(3)
         matrix_data = struct.pack(
-            "fffIfffIfffI",
+            "fffIfffIfffIfffI",
             matrix_f32[0, 0],
             matrix_f32[0, 1],
             matrix_f32[0, 2],
@@ -379,12 +395,18 @@ class GpuProcessor:
             matrix_f32[2, 1],
             matrix_f32[2, 2],
             0,
+            d_max_f32[0],
+            d_max_f32[1],
+            d_max_f32[2],
+            int(positive_film),
         )
-
-        self.buffer_color_masking_matrix = self.device.create_buffer_with_data(
-            data=matrix_data,
-            usage=wgpu.BufferUsage.UNIFORM | wgpu.BufferUsage.COPY_DST,
-        )
+        if self.buffer_dye_inhibition_matrix is None:
+            self.buffer_dye_inhibition_matrix = self.device.create_buffer_with_data(
+                data=matrix_data,
+                usage=wgpu.BufferUsage.UNIFORM | wgpu.BufferUsage.COPY_DST,
+            )
+        else:
+            self.queue.write_buffer(self.buffer_dye_inhibition_matrix, 0, matrix_data)
 
     def _ensure_lut_2d(self, lut: np.ndarray):
         """Set up 2D LUT texture."""
@@ -503,10 +525,7 @@ class GpuProcessor:
 
         flat = kernel_rgba.reshape(-1, 4)
 
-        if (
-            self.buffer_grain_kernel is None
-            or self.buffer_grain_kernel.size < flat.nbytes
-        ):
+        if self.buffer_grain_kernel is None or self.buffer_grain_kernel.size < flat.nbytes:
             self.buffer_grain_kernel = self.device.create_buffer(
                 size=flat.nbytes,
                 usage=(wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_DST),
@@ -552,10 +571,7 @@ class GpuProcessor:
 
         flat = kernel_rgba.reshape(-1, 4)
 
-        if (
-            self.buffer_halation_kernel is None
-            or self.buffer_halation_kernel.size < flat.nbytes
-        ):
+        if self.buffer_halation_kernel is None or self.buffer_halation_kernel.size < flat.nbytes:
             self.buffer_halation_kernel = self.device.create_buffer(
                 size=flat.nbytes,
                 usage=(wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_DST),
@@ -667,9 +683,7 @@ class GpuProcessor:
 
     def _create_histogram_buffers(self, mix_table: np.ndarray = MIX_TABLE):
         """Set up buffers needed for histogram."""
-        self.tex_hist_out = GpuTexture(
-            self.device, (256, 256), format=wgpu.TextureFormat.rgba8uint
-        )
+        self.tex_hist_out = GpuTexture(self.device, (256, 256), format=wgpu.TextureFormat.rgba8uint)
 
         # Buffer 1: Atomic collection buckets (3 channels * 256 bins * 4 bytes)
         self.buffer_hist_counts = self.device.create_buffer(
@@ -710,7 +724,7 @@ class GpuProcessor:
         zoom: float,
         rotate_times: int,
         flip: bool,
-        resolution: None | tuple[int, int] = None,
+        resolution: tuple[int, int] | None = None,
         half_size: bool = True,
         cache: bool = True,
         chroma_nr: int = 0,
@@ -820,7 +834,7 @@ class GpuProcessor:
         image = np.dstack((image, np.ones_like(image[..., :1])))
 
         if canvas_mode != "No":
-            canvas_res, canvas_color, _ = get_canvas_data(
+            canvas_res, _canvas_color, _ = get_canvas_data(
                 output_res, canvas_mode, canvas_scale, canvas_ratio
             )
             canvas_res = (canvas_res[1], canvas_res[0])
@@ -862,9 +876,7 @@ class GpuProcessor:
         if new_param_dict == self.mtf_param_dict:
             return
 
-        mtf_kernel_np = mtf_kernel(
-            negative_film, scale, sharpening_strength, sharpening_sigma
-        )
+        mtf_kernel_np = mtf_kernel(negative_film, scale, sharpening_strength, sharpening_sigma)
 
         self._ensure_mtf_kernel(mtf_kernel_np)
 
@@ -912,9 +924,7 @@ class GpuProcessor:
         self, negative_film: FilmSpectral, highlight_burn: float, burn_scale: float
     ):
         """Create highlight burn parameters and upload them to the GPU."""
-        log_H_ref = negative_film.log_H_ref[
-            1 if len(negative_film.log_H_ref) > 1 else 0
-        ]
+        log_H_ref = negative_film.log_H_ref[1 if len(negative_film.log_H_ref) > 1 else 0]
 
         scale_factor = math.ceil(min(self.pipeline_resolution) / burn_scale)
         lowres_w = max(1, self.pipeline_resolution[0] // scale_factor)
@@ -981,9 +991,7 @@ class GpuProcessor:
         if new_kernel_dict == self.grain_kernel_param_dict:
             return
 
-        kernel = grain_kernel(
-            1 / scale, grain_size_mm=grain_size_mm, grain_sigma=grain_sigma
-        )
+        kernel = grain_kernel(1 / scale, grain_size_mm=grain_size_mm, grain_sigma=grain_sigma)
 
         if kernel is None:
             kernel = np.ones((1, 1), dtype=DEFAULT_DTYPE)
@@ -997,30 +1005,48 @@ class GpuProcessor:
         negative_film: FilmSpectral,
         push_pull: float | int,
         color_masking: float | None = None,
+        dye_inhibition: float | None = None,
         apply_log: bool = True,
     ):
-        """Create 1D LUT for the films HD-curve and load color masking matrix."""
+        """Load both density curves and the matrix used for dye inhibition."""
         new_param_dict = {
             "negative_film": negative_film.name,
             "push_pull": push_pull,
             "color_masking": color_masking,
+            "dye_inhibition": dye_inhibition,
             "apply_log": apply_log,
         }
 
         if new_param_dict == self.curve_param_dict:
             return
 
-        density_curve = negative_film.get_density_curve(push_pull=push_pull)
+        is_active = (
+            dye_inhibition not in (None, 0)
+            and negative_film.density_measure != "bw"
+            and negative_film.stage == "camera"
+        )
+        matrix = (
+            negative_film.get_dye_inhibition_matrix(dye_inhibition)
+            if is_active
+            else np.zeros((3, 3), dtype=DEFAULT_DTYPE)
+        )
+        density_curve = negative_film.get_density_curve(
+            push_pull=push_pull,
+            color_masking=color_masking,
+            dye_inhibition=dye_inhibition,
+        )
+        adjusted_curve = (
+            negative_film._adjust_density_curve(density_curve, matrix)
+            if is_active
+            else density_curve
+        )
 
-        if negative_film.density_measure != "bw":
-            self.color_masking_matrix = negative_film.get_color_masking_matrix(
-                color_masking
-            )
-        else:
-            self.color_masking_matrix = np.eye(3, dtype=DEFAULT_DTYPE)
-
+        self.dye_inhibition_matrix = matrix
         self._ensure_lut_1d(density_curve, apply_log)
-        self._ensure_color_masking_matrix(self.color_masking_matrix)
+        self._ensure_lut_1d(adjusted_curve, False, adjusted=True)
+        self._ensure_dye_inhibition_matrix(
+            matrix, negative_film.d_max, negative_film.film_type == "positive"
+        )
 
         self.curve_param_dict = new_param_dict
 
@@ -1041,7 +1067,8 @@ class GpuProcessor:
         white_balance: bool = False,
         white_clip: bool = False,
         icc_transform=None,
-        custom_inversion: bool = False,
+        color_masking: float | None = None,
+        dye_inhibition: float | None = None,
     ):
         """Create the 3D output LUT."""
         new_param_dict = {
@@ -1060,7 +1087,8 @@ class GpuProcessor:
             "white_balance": white_balance,
             "white_clip": white_clip,
             "icc_transform": icc_transform,
-            "custom_inversion": custom_inversion,
+            "color_masking": color_masking,
+            "dye_inhibition": dye_inhibition,
         }
 
         if new_param_dict == self.output_param_dict:
@@ -1086,7 +1114,8 @@ class GpuProcessor:
             white_balance=white_balance,
             white_clip=white_clip,
             linear_scaling=4.0,
-            custom_inversion=custom_inversion,
+            color_masking=color_masking,
+            dye_inhibition=dye_inhibition,
         )
 
         if icc_transform is not None:
@@ -1135,9 +1164,18 @@ class GpuProcessor:
                 {
                     "binding": 5,
                     "resource": {
-                        "buffer": self.buffer_color_masking_matrix,
+                        "buffer": self.buffer_params_lut_1d_adjusted,
                         "offset": 0,
-                        "size": self.buffer_color_masking_matrix.size,
+                        "size": self.buffer_params_lut_1d_adjusted.size,
+                    },
+                },
+                {"binding": 6, "resource": self.tex_lut_1d_adjusted_view},
+                {
+                    "binding": 7,
+                    "resource": {
+                        "buffer": self.buffer_dye_inhibition_matrix,
+                        "offset": 0,
+                        "size": self.buffer_dye_inhibition_matrix.size,
                     },
                 },
             ],
@@ -1324,9 +1362,7 @@ class GpuProcessor:
         )
 
     def generate_histogram(self, source_tex):
-        """
-        Executes the complete multi-pass pipeline chain to draw the output histogram.
-        """
+        """Execute the complete multi-pass pipeline chain to draw the histogram."""
         self._ensure_histogram_buffers()
 
         zero_data = np.zeros(3 * 256, dtype=np.uint32)
@@ -1366,9 +1402,9 @@ class GpuProcessor:
         return self.tex_hist_out
 
     def _dispatch(self, pipeline, bind_group, size, wg_size=(8, 8), encoder=None):
-        """
-        A unified, flexible dispatch helper that handles arbitrary workgroup sizes
-        and optional multi-pass command encoding chaining.
+        """Dispatch a workgroup and optionally chain command encoding.
+
+        Handles arbitrary workgroup sizes and optional multi-pass command encoding.
         """
         submit_instantly = False
         if encoder is None:
@@ -1390,6 +1426,7 @@ class GpuProcessor:
             self.queue.submit([encoder.finish()])
 
     def read_texture(self, texture):
+        """Read back a GPU texture as a padded NumPy buffer."""
         width, height, _ = texture.size
         # rgba8unorm uses 4 bytes per pixel (1 byte per channel)
         bytes_per_pixel = 4
@@ -1438,9 +1475,7 @@ class GpuProcessor:
         return rgb_view
 
     def _dispatch_highlight_burn(self, tex_a, tex_b, encoder=None):
-        """
-        Dispatch highlight burn in two passes.
-        """
+        """Dispatch highlight burn in two passes."""
         submit_instantly = False
         if encoder is None:
             encoder = self.device.create_command_encoder()
@@ -1501,16 +1536,12 @@ class GpuProcessor:
         # 1. Determine the overall canvas/container bounds shaping the destination
         # viewport aspect ratio
         has_canvas = (
-            getattr(self, "canvas_resolution", None) is not None
-            and self.canvas_resolution[0] > 0
+            getattr(self, "canvas_resolution", None) is not None and self.canvas_resolution[0] > 0
         )
 
         if has_canvas:
             content_w, content_h = self.canvas_resolution
-        elif (
-            getattr(self, "output_resolution", None) is not None
-            and self.output_resolution[0] > 0
-        ):
+        elif getattr(self, "output_resolution", None) is not None and self.output_resolution[0] > 0:
             content_w, content_h = self.output_resolution
         else:
             content_w, content_h = getattr(self, "pipeline_resolution", (src_w, src_h))
@@ -1546,9 +1577,7 @@ class GpuProcessor:
             )
 
         # Normalize canvas color from 0-255 integers to 0.0-1.0 floats
-        raw_color = (
-            self.canvas_color if self.canvas_color is not None else (255, 255, 255)
-        )
+        raw_color = self.canvas_color if self.canvas_color is not None else (255, 255, 255)
         # Check if color is already normalized floats or 0-255 ints
         c_r = raw_color[0] / 255.0 if max(raw_color) > 1.0 else float(raw_color[0])
         c_g = raw_color[1] / 255.0 if max(raw_color) > 1.0 else float(raw_color[1])
@@ -1646,7 +1675,7 @@ class GpuProcessor:
         white_balance: bool = False,
         white_clip: bool = False,
         icc_transform=None,
-        resolution: None | tuple[int, int] = None,
+        resolution: tuple[int, int] | None = None,
         frame_width: int | float = 36,
         frame_height: int | float = 24,
         rotation: float = 0.0,
@@ -1672,10 +1701,10 @@ class GpuProcessor:
         half_size: bool = True,
         cache: bool = True,
         color_masking: float | None = None,
-        custom_inversion: bool = False,
+        dye_inhibition: float | None = None,
         **kwargs,
     ):
-        """Main function to load and process an image."""
+        """Load and process an image."""
         self.load_image_texture(
             src,
             cam,
@@ -1717,17 +1746,12 @@ class GpuProcessor:
             "half_size",
             "cache",
             "locs",
-            "kwargs",  # <-- Explicitly drop 'kwargs'
+            "kwargs",
         }
         # If the UI passed a grain_intensity in kwargs, stash it on the instance
         # so the GPU upload code can pack it into the uniform buffer.
-        try:
-            self.grain_intensity = float(
-                kwargs.get("grain_intensity", self.grain_intensity)
-            )
-        except Exception:
-            # keep existing value on error
-            pass
+        with contextlib.suppress(Exception):
+            self.grain_intensity = float(kwargs.get("grain_intensity", self.grain_intensity))
 
         pipe_args = {k: locs[k] for k in locs if k not in exclude}
         return self._execute_gpu_pipeline(**pipe_args)
@@ -1771,20 +1795,18 @@ class GpuProcessor:
         highlight_burn: float = 0.0,
         burn_scale: float = 50.0,
         color_masking: float | None = None,
-        custom_inversion: bool = False,
+        dye_inhibition: float | None = None,
         **_,
     ):
-        """Main function to process an image using pre-loaded CPU data."""
+        """Process an image using pre-loaded CPU data."""
         self.prepare_gpu_textures(cpu_payload)
 
         # Capture locals and exclude the dictionary captured by **_
         locs = locals()
         exclude = {"self", "cpu_payload", "locs", "_"}  # <-- Explicitly drop '_'
         # If the caller passed a grain_intensity in the extra kwargs, use it
-        try:
+        with contextlib.suppress(Exception):
             self.grain_intensity = float(_.get("grain_intensity", self.grain_intensity))
-        except Exception:
-            pass
 
         pipe_args = {k: locs[k] for k in locs if k not in exclude}
 
@@ -1829,12 +1851,16 @@ class GpuProcessor:
         highlight_burn,
         burn_scale,
         color_masking,
-        custom_inversion,
+        dye_inhibition,
     ):
-        """Internal shared routine executing the WebGPU rendering pipeline passes."""
+        """Execute the shared WebGPU rendering pipeline passes."""
         self.load_input_lut(negative_film, exp_kelvin, tint, exp_comp)
         self.load_density_curve_and_masking(
-            negative_film, push_pull, color_masking, not highlight_burn
+            negative_film,
+            push_pull,
+            color_masking,
+            dye_inhibition,
+            apply_log=not highlight_burn,
         )
         self.load_output_lut(
             negative_film,
@@ -1852,7 +1878,8 @@ class GpuProcessor:
             white_balance,
             white_clip,
             icc_transform,
-            custom_inversion,
+            color_masking,
+            dye_inhibition,
         )
 
         scale = max(self.pipeline_resolution) / max(frame_width, frame_height)
@@ -1911,9 +1938,7 @@ class GpuProcessor:
 
         # Sharpness
         if sharpness and negative_film.mtf is not None:
-            self.load_mtf_kernel(
-                negative_film, scale, sharpening_strength, sharpening_sigma
-            )
+            self.load_mtf_kernel(negative_film, scale, sharpening_strength, sharpening_sigma)
             self._dispatch(
                 self.pipeline_convolution,
                 self._bind_convolution(
@@ -1930,12 +1955,8 @@ class GpuProcessor:
         # Grain
         if grain and negative_film.rms_density is not None:
             bw_grain = grain == 1
-            self.load_grain(
-                negative_film, scale, grain_size / 1000, grain_sigma, bw_grain
-            )
-            noise_pipeline = (
-                self.pipeline_noise if not bw_grain else self.pipeline_noise_bw
-            )
+            self.load_grain(negative_film, scale, grain_size / 1000, grain_sigma, bw_grain)
+            noise_pipeline = self.pipeline_noise if not bw_grain else self.pipeline_noise_bw
             self._dispatch(
                 noise_pipeline,
                 self._bind_noise(self.tex_temp, noise_pipeline),
@@ -1944,9 +1965,7 @@ class GpuProcessor:
             )
             self._dispatch(
                 self.pipeline_grain,
-                self._bind_grain(
-                    ping_pong_tex[idx], ping_pong_tex[1 - idx], self.tex_temp
-                ),
+                self._bind_grain(ping_pong_tex[idx], ping_pong_tex[1 - idx], self.tex_temp),
                 self.pipeline_resolution,
                 encoder=encoder,
             )
