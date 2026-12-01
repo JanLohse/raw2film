@@ -34,20 +34,30 @@ from raw2film.utils import (
 class GpuTexture:
     """Wrapper for GPU texture to make usage easier."""
 
-    def __init__(self, device, size, format=wgpu.TextureFormat.rgba16float):  # noqa: D107
+    def __init__(
+        self,
+        device,
+        size,
+        format=wgpu.TextureFormat.rgba16float,
+        usage=None,
+    ):
+        """Create a texture with the requested size, format, and usage."""
         self.device = device
         self.size = size
 
-        self.texture = device.create_texture(
-            size={"width": size[0], "height": size[1], "depth_or_array_layers": 1},
-            format=format,
-            usage=(
+        if usage is None:
+            usage = (
                 TextureUsage.TEXTURE_BINDING
                 | TextureUsage.COPY_DST
                 | TextureUsage.RENDER_ATTACHMENT
                 | TextureUsage.STORAGE_BINDING
                 | TextureUsage.COPY_SRC
-            ),
+            )
+
+        self.texture = device.create_texture(
+            size={"width": size[0], "height": size[1], "depth_or_array_layers": 1},
+            format=format,
+            usage=usage,
         )
 
         self.view = self.texture.create_view()
@@ -296,7 +306,12 @@ class GpuProcessor:
             or self.tex_input.size != (w, h)
             or self.tex_int_out.size != canvas_resolution
         ):
-            self.tex_input = GpuTexture(self.device, (w, h), format=wgpu.TextureFormat.rgba32float)
+            self.tex_input = GpuTexture(
+                self.device,
+                (w, h),
+                format=wgpu.TextureFormat.rgba32float,
+                usage=TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST,
+            )
             self.tex_a = GpuTexture(self.device, (w, h))
             self.tex_b = GpuTexture(self.device, (w, h))
             self.tex_temp = GpuTexture(self.device, (w, h))
