@@ -240,7 +240,7 @@ jobs:
               AppDir/raw2film.png
             install -Dm644 src/raw2film/resources/raw2film_512.png \
               AppDir/usr/share/icons/hicolor/512x512/apps/raw2film.png
-            XCB_PLUGIN="AppDir/usr/bin/_internal/PySide6/Qt6/plugins/platforms/libqxcb.so"
+            XCB_PLUGIN="AppDir/usr/bin/_internal/PySide6/Qt/plugins/platforms/libqxcb.so"
             ldd "$XCB_PLUGIN" \
               | awk '/=> \// { print $3 } /^\/lib/ { print $1 }' \
               | sort -u \
