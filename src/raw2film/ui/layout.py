@@ -142,6 +142,10 @@ class WindowLayoutMixin:
         image_bar_container_layout = QVBoxLayout(image_bar_container)
         image_bar_container_layout.setContentsMargins(4, 4, 4, 4)
         image_bar_container_layout.addWidget(self.image_bar)
+        margins = image_bar_container_layout.contentsMargins()
+        image_bar_container.setMaximumHeight(
+            self.image_bar.maximumHeight() + margins.top() + margins.bottom()
+        )
 
         self.top_splitter = QSplitter()
         page_splitter.addWidget(self.top_splitter)
