@@ -92,6 +92,8 @@ class CpuProcessor:
         cache: bool = True,
         chroma_nr: int = 0,
         max_scale: float | None = None,
+        pan: float = 0.0,
+        tilt: float = 0.0,
     ) -> tuple[int, int] | None:
         """Process image parameters and upload the result to a CPU texture."""
         new_param_dict = {
@@ -105,6 +107,8 @@ class CpuProcessor:
             "zoom": zoom,
             "rotate_times": rotate_times,
             "flip": flip,
+            "pan": pan,
+            "tilt": tilt,
             "resolution": resolution,
             "half_size": half_size,
             "chroma_nr": chroma_nr,
@@ -122,7 +126,7 @@ class CpuProcessor:
             image = self.load_raw_image(src, cam, lens, half_size)
 
         image = crop_rotate_zoom(
-            image, frame_width, frame_height, rotation, zoom, rotate_times, flip
+            image, frame_width, frame_height, rotation, zoom, rotate_times, flip, pan, tilt
         )
 
         if chroma_nr:
@@ -352,6 +356,8 @@ class CpuProcessor:
         dye_inhibition: float | None = None,
         max_scale: float | None = 400.0,
         grain_intensity: float = 1.0,
+        pan: float = 0.0,
+        tilt: float = 0.0,
         **_,
     ):
         """Load and process an image."""
@@ -372,6 +378,8 @@ class CpuProcessor:
             cache,
             chroma_nr,
             max_scale,
+            pan,
+            tilt,
         )
         self.load_input_lut(negative_film, exp_kelvin, tint, exp_comp)
         self.load_density_curve_and_masking(negative_film, push_pull, color_masking, dye_inhibition)

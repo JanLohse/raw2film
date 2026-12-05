@@ -43,7 +43,11 @@ class PreviewMixin:
     def update_finished(self):
         """Restart queued preview work after a worker finishes."""
         self.running = False
-        if self.waiting:
+        if self._pending_image_load is not None:
+            function, args, kwargs = self._pending_image_load
+            self._pending_image_load = None
+            self.start_worker(function, *args, **kwargs)
+        elif self.waiting:
             self.waiting = False
             self.create_context()
             self.start_worker(self.update_preview)
@@ -62,7 +66,10 @@ class PreviewMixin:
         """Start a QRunnable while preventing duplicate processing."""
         if semaphore:
             if self.running:
-                self.waiting = True
+                if function == self.load_image_process:
+                    self._pending_image_load = (function, args, kwargs)
+                else:
+                    self.waiting = True
                 return
             else:
                 self.running = True

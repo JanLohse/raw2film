@@ -72,37 +72,59 @@ def rotate(rgb: np.ndarray, degrees: float) -> np.ndarray:
     return rgb
 
 
-def crop_image(rgb: np.ndarray, zoom=1, aspect=1.5, flip=False) -> np.ndarray:
-    """Crops rgb data to aspect ratio."""
+def crop_image(rgb: np.ndarray, zoom=1, aspect=1.5, flip=False, pan=0, tilt=0) -> np.ndarray:
+    """Crop RGB data to aspect ratio and pan/tilt within available image bounds."""
+    source = rgb
     x, y, _ = rgb.shape
+    source_top = 0
+    source_left = 0
     if flip:
         aspect = 1 / aspect
     if x > y:
         if x > aspect * y:
-            rgb = rgb[
-                math.ceil(x / 2 - y * aspect / 2) : math.ceil(x / 2 + y * aspect / 2),
-                :,
-                :,
-            ]
+            source_top = math.ceil(x / 2 - y * aspect / 2)
+            crop_bottom = math.ceil(x / 2 + y * aspect / 2)
+            rgb = rgb[source_top:crop_bottom, :, :]
         else:
-            rgb = rgb[
-                :,
-                math.ceil(y / 2 - x / aspect / 2) : math.ceil(y / 2 + x / aspect / 2),
-                :,
-            ]
+            source_left = math.ceil(y / 2 - x / aspect / 2)
+            crop_right = math.ceil(y / 2 + x / aspect / 2)
+            rgb = rgb[:, source_left:crop_right, :]
     elif y > aspect * x:
-        rgb = rgb[:, math.ceil(y / 2 - x * aspect / 2) : math.ceil(y / 2 + x * aspect / 2), :]
+        source_left = math.ceil(y / 2 - x * aspect / 2)
+        crop_right = math.ceil(y / 2 + x * aspect / 2)
+        rgb = rgb[:, source_left:crop_right, :]
     else:
-        rgb = rgb[math.ceil(x / 2 - y / aspect / 2) : math.ceil(x / 2 + y / aspect / 2), :, :]
+        source_top = math.ceil(x / 2 - y / aspect / 2)
+        crop_bottom = math.ceil(x / 2 + y / aspect / 2)
+        rgb = rgb[source_top:crop_bottom, :, :]
 
     if zoom > 1:
         x, y, _ = rgb.shape
         zoom_factor = (zoom - 1) / (2 * zoom)
-        x = math.ceil(zoom_factor * x)
-        y = math.ceil(zoom_factor * y)
-        rgb = rgb[x:-x, y:-y, :]
+        crop_top = math.ceil(zoom_factor * x)
+        crop_left = math.ceil(zoom_factor * y)
+        source_top += crop_top
+        source_left += crop_left
+        rgb = rgb[
+            crop_top : x - crop_top,
+            crop_left : y - crop_left,
+            :,
+        ]
 
-    return rgb
+    crop_height, crop_width = rgb.shape[:2]
+    source_height, source_width = source.shape[:2]
+    max_top = source_height - source_top - crop_height
+    max_left = source_width - source_left - crop_width
+    tilt = max(-1, min(1, tilt))
+    pan = max(-1, min(1, pan))
+    source_top += round((max_top if tilt >= 0 else source_top) * tilt)
+    source_left += round((max_left if pan >= 0 else source_left) * pan)
+
+    return source[
+        source_top : source_top + crop_height,
+        source_left : source_left + crop_width,
+        :,
+    ]
 
 
 def mtf_curve(logf, vals):

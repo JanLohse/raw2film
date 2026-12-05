@@ -410,6 +410,26 @@ class PanelSetupMixin:
             tool_tip="Crop into the image.\n(Ctrl+Plus: zoom in)\n(Ctrl+Minus: zoom out)",
         )
 
+        self.tilt = Slider(continuous=False)
+        self.tilt.setMinMaxTicks(-1, 1, 1, 100, default=self.dflt_img_params["tilt"])
+        basic_settings_group.add_option(
+            self.tilt,
+            "Tilt",
+            self.dflt_img_params["tilt"],
+            self.tilt.setValue,
+            tool_tip="Move the crop vertically without revealing areas outside the image.",
+        )
+
+        self.pan = Slider(continuous=False)
+        self.pan.setMinMaxTicks(-1, 1, 1, 100, default=self.dflt_img_params["pan"])
+        basic_settings_group.add_option(
+            self.pan,
+            "Pan",
+            self.dflt_img_params["pan"],
+            self.pan.setValue,
+            tool_tip="Move the crop horizontally without revealing areas outside the image.",
+        )
+
         self.format_selector = WideComboBox(self)
         self.format_selector.addItems([*list(data.FORMATS.keys()), "Custom"])
         profile_settings_group.add_option(

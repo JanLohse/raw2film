@@ -181,6 +181,8 @@ class MainWindow(
             "zoom": 1,
             "rotate_times": 0,
             "rotation": 0,
+            "pan": 0,
+            "tilt": 0,
             "exp_kelvin": 6000,
             "profile": "Default",
             "canvas_mode": "No",
@@ -212,12 +214,12 @@ class MainWindow(
 
         self.waiting = False
         self.running = False
+        self._pending_image_load = None
 
         self.threadpool = QThreadPool()
 
         self.corrected_image = None
         self.rotate_times = 0
-        self.flip_image = False
         self.active = True  # prevent from running update_preview by setting inactive
         self.loading = False  # prevent from storing settings while setting widget values
         self.display_icc_path = None

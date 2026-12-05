@@ -527,6 +527,8 @@ class ImageManagementMixin:
             self.flip = image_params["flip"]
 
         set_safely(self.rotation, "setValue", "rotation")
+        set_safely(self.tilt, "setValue", "tilt")
+        set_safely(self.pan, "setValue", "pan")
         set_safely(self.exp_wb, "setValue", "exp_kelvin")
         set_safely(self.tint, "setValue", "tint")
 

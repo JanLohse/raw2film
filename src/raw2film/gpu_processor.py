@@ -732,6 +732,8 @@ class GpuProcessor:
         canvas_mode: CANVAS_MODES = "No",
         canvas_scale: float = 1.0,
         canvas_ratio: float = 1.0,
+        pan: float = 0.0,
+        tilt: float = 0.0,
     ):
         """Load the image, perform pre-processing and upload to GPU."""
         new_param_dict = {
@@ -751,6 +753,8 @@ class GpuProcessor:
             "canvas_mode": canvas_mode,
             "canvas_scale": canvas_scale,
             "canvas_ratio": canvas_ratio,
+            "pan": pan,
+            "tilt": tilt,
         }
         if new_param_dict == getattr(self, "image_param_dict", None):
             return
@@ -775,6 +779,8 @@ class GpuProcessor:
             canvas_mode,
             canvas_scale,
             canvas_ratio,
+            pan,
+            tilt,
         )
 
         # State updates and texture allocation
@@ -801,6 +807,8 @@ class GpuProcessor:
         canvas_mode="No",
         canvas_scale=1.0,
         canvas_ratio=1.0,
+        pan=0.0,
+        tilt=0.0,
         **kwargs,
     ):
         """PHASE 1: Pure CPU Workload. Modifies NO instance states."""
@@ -813,7 +821,7 @@ class GpuProcessor:
             else self.load_raw_image(src, cam, lens, half_size)
         )
         image = crop_rotate_zoom(
-            image, frame_width, frame_height, rotation, zoom, rotate_times, flip
+            image, frame_width, frame_height, rotation, zoom, rotate_times, flip, pan, tilt
         )
 
         if chroma_nr:
@@ -1702,6 +1710,8 @@ class GpuProcessor:
         cache: bool = True,
         color_masking: float | None = None,
         dye_inhibition: float | None = None,
+        pan: float = 0.0,
+        tilt: float = 0.0,
         **kwargs,
     ):
         """Load and process an image."""
@@ -1724,6 +1734,8 @@ class GpuProcessor:
             canvas_mode,
             canvas_scale,
             canvas_ratio,
+            pan,
+            tilt,
         )
 
         # Capture locals and explicitly exclude internal state and the raw kwargs dict
@@ -1739,6 +1751,8 @@ class GpuProcessor:
             "zoom",
             "rotate_times",
             "flip",
+            "pan",
+            "tilt",
             "canvas_mode",
             "canvas_scale",
             "canvas_ratio",

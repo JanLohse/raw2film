@@ -111,6 +111,8 @@ class SignalSetupMixin:
         )
         self.grain.stateChanged.connect(lambda x: self.profile_changed(x, "grain"))
         self.rotation.valueChanged.connect(lambda x: self.setting_changed(x, "rotation"))
+        self.tilt.valueChanged.connect(lambda x: self.setting_changed(x, "tilt"))
+        self.pan.valueChanged.connect(lambda x: self.setting_changed(x, "pan"))
         self.zoom.valueChanged.connect(lambda x: self.setting_changed(x, "zoom"))
         self.format_selector.currentTextChanged.connect(self.format_changed)
         self.grain_size.valueChanged.connect(lambda x: self.profile_changed(x, "grain_size"))
