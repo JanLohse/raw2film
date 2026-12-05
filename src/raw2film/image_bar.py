@@ -229,6 +229,7 @@ class ImageBar(QScrollArea):
         self.selected_label = None
         self.highlighted_labels = set()
         self.image_labels = []
+        self._labels_by_image_name = {}
         self.settings_images = {}
         self.profile_colors = {}
         self._load_generation = 0
@@ -304,6 +305,7 @@ class ImageBar(QScrollArea):
             widget = self.image_layout.takeAt(i).widget()
             widget.deleteLater()
         self.image_labels = []
+        self._labels_by_image_name = {}
         self.highlighted_labels = set()
         self.selected_label = None
 
@@ -331,15 +333,40 @@ class ImageBar(QScrollArea):
         for label in labels:
             self._refresh_thumbnail_state(label)
 
+    def _refresh_thumbnail_settings(self, image_names):
+        """Refresh profile indicators for thumbnails with the given basenames."""
+        for image_name in image_names:
+            for label in self._labels_by_image_name.get(image_name, ()):
+                self._refresh_thumbnail_state(label)
+
     def set_settings_images(self, image_profiles):
-        """Update which thumbnails are marked with their assigned profile."""
+        """Replace thumbnail profile assignments and refresh only changed dots."""
         settings_images = {
             image_path.split("/")[-1]: profile for image_path, profile in image_profiles.items()
         }
         if settings_images == self.settings_images:
             return
+        changed_names = {
+            image_name
+            for image_name in self.settings_images.keys() | settings_images.keys()
+            if self.settings_images.get(image_name) != settings_images.get(image_name)
+        }
         self.settings_images = settings_images
-        self.refresh_thumbnail_states()
+        self._refresh_thumbnail_settings(changed_names)
+
+    def set_image_profiles(self, image_profiles):
+        """Update profile assignments for only the specified image basenames."""
+        changed_names = set()
+        for image_name, profile in image_profiles.items():
+            image_name = image_name.split("/")[-1]
+            if profile is None:
+                if image_name in self.settings_images:
+                    self.settings_images.pop(image_name)
+                    changed_names.add(image_name)
+            elif self.settings_images.get(image_name) != profile:
+                self.settings_images[image_name] = profile
+                changed_names.add(image_name)
+        self._refresh_thumbnail_settings(changed_names)
 
     def set_profile_colors(self, profile_colors):
         """Update the colors used by image profile indicators."""
@@ -356,6 +383,7 @@ class ImageBar(QScrollArea):
             label.mousePressEvent = lambda event, lbl=label: self.label_mouse_event(event, lbl)
             self.image_layout.addWidget(label)
             self.image_labels.append(label)
+            self._labels_by_image_name.setdefault(img_path.split("/")[-1], []).append(label)
         self._update_thumbnail_sizes()
         self.refresh_thumbnail_states()
 
@@ -526,6 +554,12 @@ class ImageBar(QScrollArea):
             if widget is not None:
                 widget.setParent(None)
             self.image_labels.pop(index)
+            image_name = image_label.image_path.split("/")[-1]
+            matching_labels = self._labels_by_image_name.get(image_name, [])
+            if image_label in matching_labels:
+                matching_labels.remove(image_label)
+            if not matching_labels:
+                self._labels_by_image_name.pop(image_name, None)
             if image_label in self._pending_labels:
                 self._pending_labels.remove(image_label)
                 image_label.loading = False

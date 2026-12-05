@@ -85,3 +85,58 @@ def test_profile_color_is_applied_to_dot_and_selector(qapp):
     current_icon = selector.currentData(Qt.ItemDataRole.DecorationRole)
     assert current_icon.isNull() is False
     assert current_icon.pixmap(12, 12).toImage().pixelColor(6, 6).name() == color.name()
+
+
+@pytest.mark.component
+def test_setting_changed_updates_only_highlighted_thumbnail_profiles(monkeypatch):
+    """Changing profiles avoids rebuilding thumbnail state for all open images."""
+
+    class _ImageBar:
+        def current_image(self):
+            return "/images/selected.raw"
+
+        def get_highlighted(self):
+            return ["/images/selected.raw"]
+
+        def set_image_profiles(self, profiles):
+            self.updated_profiles = profiles
+
+    class _Host(ImageManagementMixin):
+        def __init__(self):
+            self.loading = False
+            self.save_timer = float("inf")
+            self.dflt_img_params = {}
+            self.dflt_prf_params = {}
+            self.image_params = {
+                "selected.raw": {
+                    "cam": "camera",
+                    "lens": "lens",
+                    "_metadata_checked": True,
+                },
+                **{f"other-{index}.raw": {"profile": "Default"} for index in range(1000)},
+            }
+            self.image_bar = _ImageBar()
+            self.profile_selector = self._ProfileSelector()
+            self.exp_wb = self._ExpWb()
+
+        class _ProfileSelector:
+            def currentText(self):
+                return "New profile"
+
+        class _ExpWb:
+            def getValue(self):
+                return 6500
+
+        def parameter_changed(self):
+            pass
+
+        def sync_thumbnail_settings(self):
+            raise AssertionError("Profile changes must not synchronize every image")
+
+    monkeypatch.setattr("raw2film.ui.image_management.time.time", lambda: 1)
+    host = _Host()
+
+    ImageManagementMixin.setting_changed(host, "New profile", "profile")
+
+    assert host.image_params["selected.raw"]["profile"] == "New profile"
+    assert host.image_bar.updated_profiles == {"selected.raw": "New profile"}

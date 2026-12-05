@@ -13,6 +13,14 @@ class _Label:
         self.loaded = False
         self.loading = False
         self.failed = False
+        self.state = None
+        self.profile = None
+
+    def set_state(self, state):
+        self.state = state
+
+    def set_settings_profile(self, profile, _color):
+        self.profile = profile
 
 
 class _Signal:
@@ -75,3 +83,38 @@ def test_check_visible_queues_only_thumbnails_in_viewport_and_buffer():
     assert [label.image_path for label in bar._pending_labels] == [
         f"{index}.raw" for index in range(8, 14)
     ]
+
+
+@pytest.mark.component
+def test_set_image_profiles_refreshes_only_updated_thumbnail():
+    """Incremental profile changes do not visit the full thumbnail collection."""
+    labels = [_Label(index) for index in range(1000)]
+
+    class _Harness:
+        def __init__(self):
+            self.image_labels = labels
+            self.selected_label = None
+            self.highlighted_labels = set()
+            self.settings_images = {}
+            self.profile_colors = {"New": "#123456"}
+            self._labels_by_image_name = {label.image_path: [label] for label in labels}
+
+        def _state_for_label(self, label):
+            return "selected" if label is self.selected_label else "default"
+
+        def _refresh_thumbnail_state(self, label):
+            label.set_state(self._state_for_label(label))
+            profile = self.settings_images.get(label.image_path)
+            label.set_settings_profile(profile, self.profile_colors.get(profile))
+
+        def _refresh_thumbnail_settings(self, image_names):
+            for image_name in image_names:
+                for label in self._labels_by_image_name.get(image_name, ()):
+                    self._refresh_thumbnail_state(label)
+
+    bar = _Harness()
+    ImageBar.set_image_profiles(bar, {"500.raw": "New"})
+
+    assert labels[500].profile == "New"
+    assert labels[500].state == "default"
+    assert sum(label.profile is not None for label in labels) == 1

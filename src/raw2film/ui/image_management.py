@@ -412,10 +412,6 @@ class ImageManagementMixin:
                 image: params.get("profile", "Default")
                 for image, params in self.image_params.items()
             }
-            current_settings_key = frozenset(current_settings.items())
-            if getattr(self, "_thumbnail_settings_images", None) == current_settings_key:
-                return
-            self._thumbnail_settings_images = current_settings_key
             self.image_bar.set_settings_images(current_settings)
 
     def setting_changed(self, value, key):
@@ -442,6 +438,7 @@ class ImageManagementMixin:
         # metadata (via exiftool) can be slow on the first call, so do that in
         # a background worker instead of blocking the UI here.
         to_metadata = []
+        thumbnail_profiles = {}
         for src in self.image_bar.get_highlighted():
             src_short = src.split("/")[-1]
             if src_short not in self.image_params:
@@ -457,6 +454,7 @@ class ImageManagementMixin:
 
             if "profile" not in ip:
                 ip["profile"] = self.profile_selector.currentText()
+            thumbnail_profiles[src_short] = ip.get("profile", "Default")
             if "exp_kelvin" not in ip:
                 ip["exp_kelvin"] = self.exp_wb.getValue()
             ip[key] = value
@@ -467,7 +465,7 @@ class ImageManagementMixin:
             self.start_worker(self._ensure_metadata_for_images, semaphore=False, srcs=to_metadata)
         if key == "exp_kelvin":
             self.update_wb_mode(value)
-        self.sync_thumbnail_settings()
+        self.image_bar.set_image_profiles(thumbnail_profiles)
         self.parameter_changed()
 
     def update_wb_mode(self, value):
