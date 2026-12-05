@@ -192,9 +192,20 @@ class Thumbnail(QFrame):
 }}
 """)
 
-    def set_has_settings(self, has_settings: bool):
-        """Show or hide the settings indicator."""
-        self.settings_dot.setVisible(has_settings)
+    def set_settings_profile(self, profile: str | None, color=None):
+        """Show the settings indicator in the assigned profile color."""
+        self.settings_dot.setVisible(profile is not None)
+        if profile is not None:
+            color_name = color.name() if color is not None else "#dedede"
+            self.settings_dot.setStyleSheet(
+                f"""
+                QFrame {{
+                    background-color: {color_name};
+                    border: 1px solid rgba(0, 0, 0, 70);
+                    border-radius: 4px;
+                }}
+                """
+            )
 
     def sizeHint(self):  # noqa: D102
         return QSize(120, 120)
@@ -218,7 +229,8 @@ class ImageBar(QScrollArea):
         self.selected_label = None
         self.highlighted_labels = set()
         self.image_labels = []
-        self.settings_images = set()
+        self.settings_images = {}
+        self.profile_colors = {}
         self._load_generation = 0
         self._pending_labels = []
         self._active_loads = 0
@@ -310,19 +322,30 @@ class ImageBar(QScrollArea):
     def _refresh_thumbnail_state(self, label):
         """Refresh the visual state for one thumbnail."""
         label.set_state(self._state_for_label(label))
-        label.set_has_settings(label.image_path.split("/")[-1] in self.settings_images)
+        profile = self.settings_images.get(label.image_path.split("/")[-1])
+        color = self.profile_colors.get(profile)
+        label.set_settings_profile(profile, color)
 
     def _refresh_thumbnail_states(self, labels):
         """Refresh only thumbnails whose visual state may have changed."""
         for label in labels:
             self._refresh_thumbnail_state(label)
 
-    def set_settings_images(self, image_paths):
-        """Update which thumbnails are marked as having image settings."""
-        settings_images = {image_path.split("/")[-1] for image_path in image_paths}
+    def set_settings_images(self, image_profiles):
+        """Update which thumbnails are marked with their assigned profile."""
+        settings_images = {
+            image_path.split("/")[-1]: profile for image_path, profile in image_profiles.items()
+        }
         if settings_images == self.settings_images:
             return
         self.settings_images = settings_images
+        self.refresh_thumbnail_states()
+
+    def set_profile_colors(self, profile_colors):
+        """Update the colors used by image profile indicators."""
+        if profile_colors == self.profile_colors:
+            return
+        self.profile_colors = profile_colors
         self.refresh_thumbnail_states()
 
     def load_images(self, image_paths):

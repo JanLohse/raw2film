@@ -7,11 +7,13 @@ import time
 from PySide6.QtCore import (
     Qt,
 )
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
     QMessageBox,
 )
+from spectral_film_lut.ui.theme import oklch_to_hex
 
 from raw2film import __version__, data, effects, utils
 from raw2film.raw_conversion import raw_to_linear
@@ -19,9 +21,49 @@ from raw2film.utils import load_metadata
 
 logger = logging.getLogger(__name__)
 
+_GOLDEN_RATIO_CONJUGATE = 0.6180339887498949
+_PROFILE_COLOR_LIGHTNESS = 0.65
+_PROFILE_COLOR_CHROMA = 0.2
+_PROFILE_COLOR_HUE_OFFSET = 29
+
+
+def _profile_color(index: int) -> QColor:
+    """Return a profile color by rotating its OKLCH hue by the golden ratio."""
+    hue = ((_PROFILE_COLOR_HUE_OFFSET + _GOLDEN_RATIO_CONJUGATE * 360 * index) % 360) / 360
+    return QColor(oklch_to_hex(_PROFILE_COLOR_LIGHTNESS, _PROFILE_COLOR_CHROMA, hue))
+
+
+def _profile_icon(color: QColor) -> QIcon:
+    """Create the colored dot shown beside a profile name."""
+    pixmap = QPixmap(12, 12)
+    pixmap.fill(QColor(0, 0, 0, 0))
+
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(QColor(0, 0, 0, 70))
+    painter.setBrush(color)
+    painter.drawEllipse(2, 2, 8, 8)
+    painter.end()
+
+    return QIcon(pixmap)
+
 
 class ImageManagementMixin:
     """Image and film-profile interactions for the main window."""
+
+    def refresh_profile_colors(self):
+        """Apply consistent profile colors to the selector and image bar."""
+        profile_colors = {}
+        for index in range(self.profile_selector.count()):
+            profile = self.profile_selector.itemText(index)
+            color = _profile_color(index)
+            profile_colors[profile] = color
+            self.profile_selector.setItemData(
+                index,
+                _profile_icon(color),
+                Qt.ItemDataRole.DecorationRole,
+            )
+        self.image_bar.set_profile_colors(profile_colors)
 
     def reset_image(self):
         """Reset processing settings for every highlighted image."""
@@ -107,6 +149,8 @@ class ImageManagementMixin:
                         and self.image_params[image]["profile"] == current_profile
                     ):
                         self.image_params[image]["profile"] = "Default"
+            self.refresh_profile_colors()
+            self.sync_thumbnail_settings()
             self.load_profile_params()
 
     def delete_all_profiles(self):
@@ -138,6 +182,8 @@ class ImageManagementMixin:
                             and self.image_params[image]["profile"] == profile
                         ):
                             self.image_params[image]["profile"] = "Default"
+            self.refresh_profile_colors()
+            self.sync_thumbnail_settings()
             self.load_profile_params()
 
     def add_profile_prompt(self):
@@ -148,6 +194,7 @@ class ImageManagementMixin:
                 self.profile_selector.currentText()
             ].copy()
             self.profile_selector.addItem(text)
+            self.refresh_profile_colors()
             self.profile_selector.setCurrentText(text)
 
     def format_changed(self, film_format: str):
@@ -359,12 +406,16 @@ class ImageManagementMixin:
         self.save_timer = time.time()
 
     def sync_thumbnail_settings(self):
-        """Update thumbnails to indicate which images have custom settings."""
+        """Update thumbnail indicators with each image's assigned profile."""
         if hasattr(self, "image_bar"):
-            current_settings = frozenset(self.image_params.keys())
-            if getattr(self, "_thumbnail_settings_images", None) == current_settings:
+            current_settings = {
+                image: params.get("profile", "Default")
+                for image, params in self.image_params.items()
+            }
+            current_settings_key = frozenset(current_settings.items())
+            if getattr(self, "_thumbnail_settings_images", None) == current_settings_key:
                 return
-            self._thumbnail_settings_images = current_settings
+            self._thumbnail_settings_images = current_settings_key
             self.image_bar.set_settings_images(current_settings)
 
     def setting_changed(self, value, key):
@@ -487,6 +538,7 @@ class ImageManagementMixin:
         """Load profile values into the processing controls."""
         if profile is None:
             profile = self.profile_selector.currentText()
+        self.refresh_profile_colors()
         self.active = False
         self.setting_changed(profile, "profile")
         self.loading = True

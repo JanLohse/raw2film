@@ -91,6 +91,7 @@ class SettingsMixin:
         for profile in self.profile_params:
             if self.profile_selector.findText(profile) == -1:
                 self.profile_selector.addItem(profile)
+        self.refresh_profile_colors()
         self.sync_thumbnail_settings()
 
     def load_settings_dialogue(self):
@@ -116,6 +117,7 @@ class SettingsMixin:
         for profile in self.profile_params:
             if self.profile_selector.findText(profile) == -1:
                 self.profile_selector.addItem(profile)
+        self.refresh_profile_colors()
         self.sync_thumbnail_settings()
 
     def _strip_internal_image_params(self, image_params):
