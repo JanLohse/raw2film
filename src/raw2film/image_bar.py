@@ -305,8 +305,17 @@ class ImageBar(QScrollArea):
     def refresh_thumbnail_states(self):
         """Refresh selection and settings indicators for every thumbnail."""
         for label in self.image_labels:
-            label.set_state(self._state_for_label(label))
-            label.set_has_settings(label.image_path.split("/")[-1] in self.settings_images)
+            self._refresh_thumbnail_state(label)
+
+    def _refresh_thumbnail_state(self, label):
+        """Refresh the visual state for one thumbnail."""
+        label.set_state(self._state_for_label(label))
+        label.set_has_settings(label.image_path.split("/")[-1] in self.settings_images)
+
+    def _refresh_thumbnail_states(self, labels):
+        """Refresh only thumbnails whose visual state may have changed."""
+        for label in labels:
+            self._refresh_thumbnail_state(label)
 
     def set_settings_images(self, image_paths):
         """Update which thumbnails are marked as having image settings."""
@@ -374,6 +383,7 @@ class ImageBar(QScrollArea):
             return
         selected_index = self.image_labels.index(self.selected_label)
         clicked_index = self.image_labels.index(label)
+        previous_highlights = self.highlighted_labels
         self.highlighted_labels = {
             self.image_labels[index]
             for index in range(
@@ -381,7 +391,7 @@ class ImageBar(QScrollArea):
                 max(selected_index, clicked_index) + 1,
             )
         }
-        self.refresh_thumbnail_states()
+        self._refresh_thumbnail_states(previous_highlights ^ self.highlighted_labels)
 
     def highlight_image(self, label, friendly=False):
         """Toggle one image in the highlighted selection."""
@@ -390,7 +400,7 @@ class ImageBar(QScrollArea):
                 self.highlighted_labels.remove(label)
             else:
                 self.highlighted_labels.add(label)
-            self.refresh_thumbnail_states()
+            self._refresh_thumbnail_state(label)
 
     def highlight_all(self):
         """Select or clear all thumbnails."""
@@ -404,15 +414,22 @@ class ImageBar(QScrollArea):
         """Select an image and emit its path to update the application."""
         if label == self.selected_label:
             return
+        previous_selected = self.selected_label
+        changed_labels = set()
         if self.selected_label:
             if label in self.highlighted_labels:
                 self.highlighted_labels.add(label)
             else:
+                changed_labels.update(self.highlighted_labels - {label})
                 self.highlighted_labels = {label}
         elif label not in self.highlighted_labels:
+            changed_labels.update(self.highlighted_labels - {label})
             self.highlighted_labels = {label}
         self.selected_label = label
-        self.refresh_thumbnail_states()
+        if previous_selected is not None:
+            changed_labels.add(previous_selected)
+        changed_labels.add(label)
+        self._refresh_thumbnail_states(changed_labels)
         self.image_changed.emit(label.image_path)
         self.ensure_visible(label)
 
@@ -514,11 +531,12 @@ class ImageBar(QScrollArea):
 
     def deselect_all(self):
         """Reset the selection while preserving the current image."""
+        previous_highlights = self.highlighted_labels
         if self.selected_label is not None:
             self.highlighted_labels = {self.selected_label}
         else:
             self.highlighted_labels = set()
-        self.refresh_thumbnail_states()
+        self._refresh_thumbnail_states(previous_highlights ^ self.highlighted_labels)
 
     def close_single_image(self, src):
         """Close the thumbnail matching an image path."""
@@ -535,14 +553,20 @@ class ImageBar(QScrollArea):
 
     def check_visible(self):
         """Queue thumbnails near the visible viewport without blocking the GUI."""
-        viewport = self.viewport().rect().adjusted(-120, 0, 120, 0)
-        nearby_labels = []
-        for lbl in self.image_labels:
-            # Map label's geometry to viewport coordinates
-            rect = self.viewport().mapFromGlobal(lbl.mapToGlobal(lbl.rect().topLeft()))
-            label_rect = QRect(rect, lbl.size())
-            if viewport.intersects(label_rect):
-                nearby_labels.append(lbl)
+        if not self.image_labels:
+            return
+
+        side = max(1, self.viewport().height())
+        stride = side + self.image_layout.spacing()
+        scroll_x = self.horizontalScrollBar().value()
+        viewport_width = self.viewport().width()
+        buffer = 120
+
+        # Tiles are laid out from x=0 with a fixed square size and spacing.
+        first_index = max(0, (scroll_x - buffer - side) // stride + 1)
+        right_edge = scroll_x + viewport_width + buffer
+        end_index = min(len(self.image_labels), (right_edge + stride - 1) // stride)
+        nearby_labels = self.image_labels[first_index:end_index]
 
         nearby_set = set(nearby_labels)
         previous_pending = self._pending_labels
