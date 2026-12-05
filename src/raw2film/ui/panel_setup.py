@@ -281,12 +281,12 @@ class PanelSetupMixin:
         )
 
         self.wb_modes = {
-            "Default": 6000,
-            "Daylight": 5500,
-            "Cloudy": 6500,
-            "Shade": 7500,
-            "Tungsten": 2800,
-            "Fluorescent": 3800,
+            "Default": (6000, 0.0),
+            "Daylight": (5500, 0.0),
+            "Cloudy": (6500, 0.0),
+            "Shade": (7500, 0.0),
+            "Tungsten": (2800, 0.0),
+            "Fluorescent": (3800, 0.0),
             "Custom": None,
         }
         self.wb_mode = WideComboBox(self)

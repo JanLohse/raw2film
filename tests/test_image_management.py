@@ -140,3 +140,135 @@ def test_setting_changed_updates_only_highlighted_thumbnail_profiles(monkeypatch
 
     assert host.image_params["selected.raw"]["profile"] == "New profile"
     assert host.image_bar.updated_profiles == {"selected.raw": "New profile"}
+
+
+class _ValueControl:
+    def __init__(self, value=None, on_change=None):
+        self.value = value
+        self.on_change = on_change
+
+    def getValue(self):
+        return self.value
+
+    def setValue(self, value):
+        changed = value != self.value
+        self.value = value
+        if changed and self.on_change is not None:
+            self.on_change(value)
+
+
+class _TextSelector:
+    def __init__(self):
+        self.value = None
+
+    def setCurrentText(self, value):
+        self.value = value
+
+
+class _Signal:
+    def emit(self, *_args):
+        pass
+
+
+class _WhiteBalanceHost(ImageManagementMixin):
+    def __init__(self, kelvin=5500, tint=0.0):
+        self.wb_modes = {
+            "Default": (6000, 0.0),
+            "Daylight": (5500, 0.0),
+            "Cloudy": (6500, 0.0),
+            "Shade": (7500, 0.0),
+            "Tungsten": (2800, 0.0),
+            "Fluorescent": (3800, 0.0),
+            "Custom": None,
+        }
+        self.image_params = {
+            "selected.raw": {
+                "cam": "camera",
+                "lens": "lens",
+                "_metadata_checked": True,
+                "exp_kelvin": kelvin,
+                "tint": tint,
+            }
+        }
+        self.loading = False
+        self.save_timer = float("inf")
+        self.dflt_img_params = {}
+        self.dflt_prf_params = {}
+        self.exp_wb = _ValueControl(kelvin)
+        self.tint = _ValueControl(tint)
+        self.wb_mode = _TextSelector()
+        self.profile_selector = self._ProfileSelector()
+        self.image_bar = self._ImageBar()
+        self.auto_lens_correct = _ValueControl(False)
+        self.info_update = _Signal()
+        self.active = False
+        self.exp_wb.on_change = lambda value: self.setting_changed(value, "exp_kelvin")
+        self.tint.on_change = lambda value: self.setting_changed(value, "tint")
+
+    class _ProfileSelector:
+        def currentText(self):
+            return "Default"
+
+    class _ImageBar:
+        def current_image(self):
+            return "/images/selected.raw"
+
+        def get_highlighted(self):
+            return ["/images/selected.raw"]
+
+        def set_image_profiles(self, _profiles):
+            pass
+
+    def _ensure_image_metadata(self, src_short, _src):
+        self.image_params.setdefault(src_short, {})
+
+    def load_image_params(self, src, _full_src):
+        self.loaded_params = self.image_params[src]
+
+    def parameter_changed(self):
+        pass
+
+    def start_worker(self, *_args, **_kwargs):
+        raise AssertionError("This test should not start a metadata worker")
+
+
+@pytest.mark.component
+class TestWhiteBalance:
+    """Cover white-balance image defaults and preset transitions."""
+
+    def test_new_image_inherits_kelvin_and_tint(self, monkeypatch):
+        """Unedited images inherit both current controls on selection."""
+        monkeypatch.setattr("raw2film.ui.image_management.load_metadata", lambda _src: {})
+        host = _WhiteBalanceHost(kelvin=4800, tint=-0.17)
+
+        ImageManagementMixin.load_image_process(host, "/images/new.raw")
+
+        assert host.loaded_params["exp_kelvin"] == 4800
+        assert host.loaded_params["tint"] == -0.17
+
+    def test_preset_sets_kelvin_and_neutral_tint(self):
+        """Selecting a preset applies its Kelvin and tint without losing its label."""
+        host = _WhiteBalanceHost(kelvin=5500, tint=0.1)
+        host.wb_mode.value = "Fluorescent"
+
+        ImageManagementMixin.changed_wb_mode(host, "Fluorescent")
+
+        assert host.exp_wb.value == 3800
+        assert host.tint.value == 0.0
+        assert host.wb_mode.value == "Fluorescent"
+
+    def test_custom_tint_selects_custom_mode(self):
+        """A non-neutral tint does not retain a preset label."""
+        host = _WhiteBalanceHost(kelvin=5500, tint=0.1)
+
+        ImageManagementMixin.update_wb_mode(host, 5500, 0.1)
+
+        assert host.wb_mode.value == "Custom"
+
+    def test_preset_tint_matches_slider_precision(self):
+        """Floating-point noise around neutral tint still matches a preset."""
+        host = _WhiteBalanceHost(kelvin=7500, tint=1e-10)
+
+        ImageManagementMixin.update_wb_mode(host, 7500, host.tint.getValue())
+
+        assert host.wb_mode.value == "Shade"

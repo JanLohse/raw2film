@@ -315,6 +315,8 @@ class ImageManagementMixin:
             self.image_params[src_short]["profile"] = self.profile_selector.currentText()
         if "exp_kelvin" not in self.image_params[src_short]:
             self.image_params[src_short]["exp_kelvin"] = self.exp_wb.getValue()
+        if "tint" not in self.image_params[src_short]:
+            self.image_params[src_short]["tint"] = self.tint.getValue()
         self.load_image_params(src_short, src)
 
         # Emit info update for the image info widget
@@ -359,10 +361,15 @@ class ImageManagementMixin:
         return self._raw_image_cache[cache_key]
 
     def changed_wb_mode(self, mode):
-        """Apply a white-balance preset or enable custom adjustment."""
+        """Apply a preset Kelvin/tint pair or enable custom adjustment."""
         if mode != "Custom":
-            self.exp_wb.setValue(self.wb_modes[mode])
-            self.parameter_changed()
+            kelvin, tint = self.wb_modes[mode]
+            self._applying_wb_preset = True
+            try:
+                self.exp_wb.setValue(kelvin)
+                self.tint.setValue(tint)
+            finally:
+                self._applying_wb_preset = False
 
     def changed_negative(self, negative):
         """Update UI and profile values when the negative stock changes."""
@@ -463,18 +470,28 @@ class ImageManagementMixin:
             # Run metadata extraction asynchronously so the UI remains
             # responsive. Do not semaphore this worker.
             self.start_worker(self._ensure_metadata_for_images, semaphore=False, srcs=to_metadata)
-        if key == "exp_kelvin":
-            self.update_wb_mode(value)
+        if not getattr(self, "_applying_wb_preset", False):
+            if key == "exp_kelvin":
+                self.update_wb_mode(value)
+            elif key == "tint":
+                self.update_wb_mode(self.exp_wb.getValue(), value)
         self.image_bar.set_image_profiles(thumbnail_profiles)
         self.parameter_changed()
 
-    def update_wb_mode(self, value):
-        """Select a preset or custom mode for a Kelvin white-balance value."""
-        value = round(value, -2)
-        if value in self.wb_modes.values():
-            self.wb_mode.setCurrentText(
-                list(self.wb_modes.keys())[list(self.wb_modes.values()).index(value)]
-            )
+    def update_wb_mode(self, value, tint=None):
+        """Select a preset only when both Kelvin and tint match."""
+        value = round(self.exp_wb.getValue() if value is None else value, -2)
+        tint = round(self.tint.getValue() if tint is None else tint, 2)
+        matching_mode = next(
+            (
+                mode
+                for mode, preset in self.wb_modes.items()
+                if preset and preset[0] == value and round(preset[1], 2) == tint
+            ),
+            None,
+        )
+        if matching_mode is not None:
+            self.wb_mode.setCurrentText(matching_mode)
         else:
             self.wb_mode.setCurrentText("Custom")
 
