@@ -62,17 +62,23 @@ def crop_rotate_zoom(
     pan: float = 0.0,
     tilt: float = 0.0,
 ):
-    """Apply cropping, rotation, zoom, and bounded crop positioning."""
+    """Crop and position the requested frame before applying right-angle rotation."""
+    aspect = frame_width / frame_height
+    if flip:
+        aspect = 1 / aspect
+
     if rotation:
-        image = effects.rotate(image, rotation)
+        image = effects.rotate(image, rotation, aspect=aspect)
+
     image = effects.crop_image(
         image,
         zoom,
-        aspect=frame_width / frame_height,
+        aspect=aspect,
         pan=pan,
         tilt=tilt,
     )
-    image = np.rot90(image, k=rotate_times)
+    if rotate_times:
+        image = np.rot90(image, k=rotate_times)
 
     return image
 

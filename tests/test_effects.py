@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from raw2film.effects import crop_image
+from raw2film.effects import crop_image, rotate
 from raw2film.raw_conversion import crop_rotate_zoom
 
 
@@ -52,3 +52,84 @@ def test_crop_rotate_zoom_tilt_uses_source_margins_without_zoom():
     assert top[0, 0, 0] == image[0, 0, 0]
     assert bottom[-1, 0, 0] == image[-1, 0, 0]
     assert not np.array_equal(top, bottom)
+
+
+@pytest.mark.component
+def test_crop_rotate_zoom_flip_uses_vertical_frame_aspect():
+    """Flip switches the crop to the inverse frame aspect."""
+    image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
+    image = np.repeat(image, 3, axis=2)
+
+    horizontal = crop_rotate_zoom(image, frame_width=1.85, frame_height=1)
+    vertical = crop_rotate_zoom(image, frame_width=1.85, frame_height=1, flip=True)
+    rotated_vertical = crop_rotate_zoom(
+        image, frame_width=1.85, frame_height=1, rotation=10, flip=True
+    )
+    quarter_turned = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotate_times=1)
+
+    assert horizontal.shape == (17, 30, 3)
+    assert vertical.shape == (20, 11, 3)
+    assert rotated_vertical.shape[1] / rotated_vertical.shape[0] == pytest.approx(
+        1 / 1.85, abs=0.05
+    )
+    assert np.all(rotated_vertical > 0)
+    assert quarter_turned.shape == (30, 20, 3)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    ("flip", "expected_shape"),
+    [(False, (1000, 1500, 3)), (True, (2250, 1500, 3))],
+)
+def test_slider_quarter_turn_uses_requested_frame_aspect(flip, expected_shape):
+    """Slider rotation retains the requested frame aspect after rotating."""
+    image = np.ones((1500, 2250, 3), dtype=np.float32)
+
+    rotated = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=90, flip=flip)
+
+    assert rotated.shape == expected_shape
+    assert np.all(rotated == 1)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    ("degrees", "expected_quarter_turns"),
+    [(90, -1), (-90, 1)],
+)
+def test_exact_slider_quarter_turn_matches_rotation_direction(degrees, expected_quarter_turns):
+    """Exact slider quarter-turns use the same direction as nearby angles."""
+    image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
+
+    rotated = rotate(image, degrees)
+
+    assert np.array_equal(rotated, np.rot90(image, k=expected_quarter_turns))
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_rotate_button_rotates_the_same_cropped_image(direction):
+    """Either rotate button changes only the orientation of the cropped frame."""
+    image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
+    image = np.repeat(image, 3, axis=2)
+
+    original = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, flip=True)
+    rotated = crop_rotate_zoom(
+        image, frame_width=1.5, frame_height=1, flip=True, rotate_times=direction
+    )
+
+    assert np.array_equal(rotated, np.rot90(original, k=direction))
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    ("flip", "quarter_turn_shape"),
+    [(False, (1000, 1500, 3)), (True, (2250, 1500, 3))],
+)
+def test_rotation_near_quarter_turn_matches_quarter_turn_aspect(flip, quarter_turn_shape):
+    """89 degrees keeps nearly the same frame size as a 90-degree rotation."""
+    image = np.ones((1500, 2250, 3), dtype=np.float32)
+
+    rotated = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=89, flip=flip)
+
+    assert rotated.shape == pytest.approx(quarter_turn_shape, rel=0.03)
+    assert np.all(rotated > 0.99)
