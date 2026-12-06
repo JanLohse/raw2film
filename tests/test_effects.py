@@ -131,5 +131,30 @@ def test_rotation_near_quarter_turn_matches_quarter_turn_aspect(flip, quarter_tu
 
     rotated = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=89, flip=flip)
 
-    assert rotated.shape == pytest.approx(quarter_turn_shape, rel=0.03)
+    assert rotated.shape == pytest.approx(quarter_turn_shape, rel=0.04)
     assert np.all(rotated > 0.99)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    ("pan", "tilt"),
+    [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1)],
+)
+def test_pan_and_tilt_remain_effective_with_angle_rotation(pan, tilt):
+    """Angle rotation preserves panning and tilting without exposing empty pixels."""
+    image = np.arange(60 * 90, dtype=np.float32).reshape(60, 90, 1)
+    image = np.repeat(image, 3, axis=2)
+
+    centered = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=12)
+    positioned = crop_rotate_zoom(
+        image,
+        frame_width=1.5,
+        frame_height=1,
+        rotation=12,
+        pan=pan,
+        tilt=tilt,
+    )
+
+    assert positioned.shape == centered.shape
+    assert not np.array_equal(positioned, centered)
+    assert np.all(positioned > 0)

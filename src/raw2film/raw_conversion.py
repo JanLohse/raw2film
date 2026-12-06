@@ -1,5 +1,6 @@
 """The main processing pipeline for RAW images."""
 
+import math
 from functools import cache
 from typing import Literal
 
@@ -68,14 +69,14 @@ def crop_rotate_zoom(
         aspect = 1 / aspect
 
     if rotation:
-        image = effects.rotate(image, rotation, aspect=aspect)
+        image = effects.rotate(image, rotation, aspect=aspect, pan=pan, tilt=tilt)
 
     image = effects.crop_image(
         image,
         zoom,
         aspect=aspect,
-        pan=pan,
-        tilt=tilt,
+        pan=pan if not rotation or math.isclose(rotation % 90, 0, abs_tol=1e-8) else 0,
+        tilt=tilt if not rotation or math.isclose(rotation % 90, 0, abs_tol=1e-8) else 0,
     )
     if rotate_times:
         image = np.rot90(image, k=rotate_times)
