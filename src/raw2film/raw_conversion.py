@@ -68,15 +68,33 @@ def crop_rotate_zoom(
     if flip:
         aspect = 1 / aspect
 
+    crop_pan, crop_tilt = pan, tilt
+    crop_zoom = zoom
     if rotation:
-        image = effects.rotate(image, rotation, aspect=aspect, pan=pan, tilt=tilt)
+        quarter_turns = round(rotation / 90)
+        is_quarter_turn = math.isclose(rotation, quarter_turns * 90, abs_tol=1e-8)
+        image = effects.rotate(
+            image,
+            rotation,
+            aspect=aspect,
+            pan=pan,
+            tilt=tilt,
+            zoom=zoom if not is_quarter_turn else 1.0,
+        )
+        if is_quarter_turn:
+            angle = math.radians(rotation)
+            crop_pan = math.cos(angle) * pan - math.sin(angle) * tilt
+            crop_tilt = math.sin(angle) * pan + math.cos(angle) * tilt
+        else:
+            crop_pan = crop_tilt = 0
+            crop_zoom = 1.0
 
     image = effects.crop_image(
         image,
-        zoom,
+        crop_zoom,
         aspect=aspect,
-        pan=pan if not rotation or math.isclose(rotation % 90, 0, abs_tol=1e-8) else 0,
-        tilt=tilt if not rotation or math.isclose(rotation % 90, 0, abs_tol=1e-8) else 0,
+        pan=crop_pan,
+        tilt=crop_tilt,
     )
     if rotate_times:
         image = np.rot90(image, k=rotate_times)

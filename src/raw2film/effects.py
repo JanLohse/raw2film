@@ -47,6 +47,7 @@ def rotate(
     aspect: float | None = None,
     pan: float = 0.0,
     tilt: float = 0.0,
+    zoom: float = 1.0,
 ) -> np.ndarray:
     """Rotate an image, keeping its full content without black corner padding."""
     if degrees:
@@ -73,6 +74,7 @@ def rotate(
         aspect = aspect or input_width / input_height
         max_height = min(output_height, output_width / aspect)
         max_width = max_height * aspect
+        sampling_margin = 2
         low, high = 0.0, 1.0
         for _ in range(32):
             scale = (low + high) / 2
@@ -90,52 +92,30 @@ def rotate(
             )
             source_corners = corners @ inverse.T
             if (
-                np.all(source_corners[:, 0] >= 2)
-                and np.all(source_corners[:, 0] <= input_width - 2)
-                and np.all(source_corners[:, 1] >= 2)
-                and np.all(source_corners[:, 1] <= input_height - 2)
+                np.all(source_corners[:, 0] >= sampling_margin)
+                and np.all(source_corners[:, 0] <= input_width - sampling_margin)
+                and np.all(source_corners[:, 1] >= sampling_margin)
+                and np.all(source_corners[:, 1] <= input_height - sampling_margin)
             ):
                 low = scale
             else:
                 high = scale
-        rotation_margin = 1 - 0.1 * abs(math.sin(2 * math.radians(degrees)))
-        crop_width = int(max_width * low * rotation_margin)
-        crop_height = int(max_height * low * rotation_margin)
+        zoom = max(zoom, 1.0)
+        crop_width = int(max_width * low / zoom)
+        crop_height = int(max_height * low / zoom)
         pan = max(-1, min(1, pan))
         tilt = max(-1, min(1, tilt))
-        shift_low, shift_high = 0.0, 1.0
-        for _ in range(32):
-            shift = (shift_low + shift_high) / 2
-            test_center = np.array(
-                [
-                    output_width / 2 + pan * (output_width - crop_width) / 2 * shift,
-                    output_height / 2 + tilt * (output_height - crop_height) / 2 * shift,
-                    1,
-                ]
-            )
-            corners = np.array(
-                [
-                    [test_center[0] - crop_width / 2, test_center[1] - crop_height / 2, 1],
-                    [test_center[0] + crop_width / 2, test_center[1] - crop_height / 2, 1],
-                    [test_center[0] - crop_width / 2, test_center[1] + crop_height / 2, 1],
-                    [test_center[0] + crop_width / 2, test_center[1] + crop_height / 2, 1],
-                ]
-            )
-            source_corners = corners @ inverse.T
-            if (
-                np.all(source_corners[:, 0] >= 2)
-                and np.all(source_corners[:, 0] <= input_width - 2)
-                and np.all(source_corners[:, 1] >= 2)
-                and np.all(source_corners[:, 1] <= input_height - 2)
-            ):
-                shift_low = shift
-            else:
-                shift_high = shift
+        source_crop_size = np.abs(inverse[:, :2]) @ np.array([crop_width, crop_height])
+        max_source_shift = np.maximum(
+            (np.array([input_width, input_height]) - source_crop_size - 2 * sampling_margin) / 2,
+            0,
+        )
+        source_shift = np.array([pan, tilt]) * max_source_shift
+        output_shift = rot_mat[:, :2] @ source_shift
         crop_center = np.array(
             [
-                output_width / 2 + pan * (output_width - crop_width) / 2 * shift_low,
-                output_height / 2 + tilt * (output_height - crop_height) / 2 * shift_low,
-                1,
+                output_width / 2 + output_shift[0],
+                output_height / 2 + output_shift[1],
             ]
         )
         left = round(crop_center[0] - crop_width / 2)

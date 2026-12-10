@@ -92,6 +92,25 @@ def test_slider_quarter_turn_uses_requested_frame_aspect(flip, expected_shape):
 
 
 @pytest.mark.component
+def test_quarter_turn_pan_stays_aligned_to_original_horizontal_axis():
+    """A clockwise quarter-turn maps source horizontal pan to output vertical pan."""
+    y, x = np.indices((60, 90), dtype=np.float32)
+    image = np.stack((x, y, np.ones_like(x)), axis=-1)
+
+    centered = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=90)
+    panned = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=90, pan=1)
+
+    assert np.mean(panned[..., 0]) > np.mean(centered[..., 0])
+    assert np.mean(panned[..., 1]) == pytest.approx(np.mean(centered[..., 1]), abs=1)
+
+    centered = crop_rotate_zoom(image, frame_width=1, frame_height=2, rotation=90)
+    tilted = crop_rotate_zoom(image, frame_width=1, frame_height=2, rotation=90, tilt=1)
+
+    assert np.mean(tilted[..., 1]) > np.mean(centered[..., 1])
+    assert np.mean(tilted[..., 0]) == pytest.approx(np.mean(centered[..., 0]), abs=1)
+
+
+@pytest.mark.component
 @pytest.mark.parametrize(
     ("degrees", "expected_quarter_turns"),
     [(90, -1), (-90, 1)],
@@ -136,19 +155,38 @@ def test_rotation_near_quarter_turn_matches_quarter_turn_aspect(flip, quarter_tu
 
 
 @pytest.mark.component
-@pytest.mark.parametrize(
-    ("pan", "tilt"),
-    [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1)],
-)
-def test_pan_and_tilt_remain_effective_with_angle_rotation(pan, tilt):
-    """Angle rotation preserves panning and tilting without exposing empty pixels."""
-    image = np.arange(60 * 90, dtype=np.float32).reshape(60, 90, 1)
-    image = np.repeat(image, 3, axis=2)
+@pytest.mark.parametrize("flip", [False, True])
+def test_diagonal_rotation_uses_maximum_crop_without_zoom(flip):
+    """A diagonal rotation retains the largest frame that fits the source."""
+    image = np.ones((1500, 2250, 3), dtype=np.float32)
+    aspect = 1 / 1.5 if flip else 1.5
 
-    centered = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=12)
+    rotated = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=45, flip=flip)
+
+    angle = np.deg2rad(45)
+    max_height = min(
+        2250 / (abs(np.cos(angle)) * aspect + abs(np.sin(angle))),
+        1500 / (abs(np.sin(angle)) * aspect + abs(np.cos(angle))),
+    )
+    assert rotated.shape[0] == pytest.approx(max_height, abs=5)
+    assert rotated.shape[1] == pytest.approx(max_height * aspect, abs=4)
+    assert np.all(rotated == 1)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
+    ("aspect", "pan", "tilt"),
+    [(1.5, -1, 0), (1.5, 1, 0), (3, 0, -1), (3, 0, 1)],
+)
+def test_pan_and_tilt_follow_original_frame_axes_with_angle_rotation(aspect, pan, tilt):
+    """Rotated pan/tilt move along only their corresponding source-image axis."""
+    y, x = np.indices((60, 90), dtype=np.float32)
+    image = np.stack((x, y, np.ones_like(x)), axis=-1)
+
+    centered = crop_rotate_zoom(image, frame_width=aspect, frame_height=1, rotation=12)
     positioned = crop_rotate_zoom(
         image,
-        frame_width=1.5,
+        frame_width=aspect,
         frame_height=1,
         rotation=12,
         pan=pan,
@@ -156,5 +194,32 @@ def test_pan_and_tilt_remain_effective_with_angle_rotation(pan, tilt):
     )
 
     assert positioned.shape == centered.shape
-    assert not np.array_equal(positioned, centered)
-    assert np.all(positioned > 0)
+    x_delta = np.mean(positioned[..., 0]) - np.mean(centered[..., 0])
+    y_delta = np.mean(positioned[..., 1]) - np.mean(centered[..., 1])
+    if pan:
+        assert x_delta * pan > 0
+        assert abs(y_delta) < 1
+    if tilt:
+        assert y_delta * tilt > 0
+        assert abs(x_delta) < 1
+    assert np.all(positioned[..., 2] > 0.99)
+
+
+@pytest.mark.component
+@pytest.mark.parametrize("tilt", [-1, 1])
+def test_zoomed_original_aspect_rotation_keeps_tilt_active(tilt):
+    """Zoom after an angle rotation retains tilt movement in source-frame axes."""
+    y, x = np.indices((90, 135), dtype=np.float32)
+    image = np.stack((x, y, np.ones_like(x)), axis=-1)
+
+    centered = crop_rotate_zoom(image, frame_width=1.5, frame_height=1, rotation=12, zoom=2)
+    tilted = crop_rotate_zoom(
+        image, frame_width=1.5, frame_height=1, rotation=12, zoom=2, tilt=tilt
+    )
+
+    assert tilted.shape == centered.shape
+    x_delta = np.mean(tilted[..., 0]) - np.mean(centered[..., 0])
+    y_delta = np.mean(tilted[..., 1]) - np.mean(centered[..., 1])
+    assert y_delta * tilt > 0
+    assert abs(x_delta) < 1
+    assert np.all(tilted[..., 2] > 0.99)
