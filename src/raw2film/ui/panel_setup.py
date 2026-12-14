@@ -46,7 +46,7 @@ class PanelSetupMixin:
         (1-9: select profile)"""
 
         self.profile_selector.addItem("Default")
-        self.add_profile = AnimatedButton(parent=self)
+        self.add_profile = AnimatedButton("", parent=self)
         self.add_profile.setObjectName("plus")
         self.add_profile.setFixedWidth(25)
         profile_widget = QWidget()
@@ -369,11 +369,11 @@ class PanelSetupMixin:
 
         self.rotate = QWidget()
         rotate_layout = QHBoxLayout()
-        self.rotate_left = AnimatedButton(parent=self)
+        self.rotate_left = AnimatedButton("", parent=self)
         self.rotate_left.setObjectName("left")
-        self.rotate_right = AnimatedButton(parent=self)
+        self.rotate_right = AnimatedButton("", parent=self)
         self.rotate_right.setObjectName("right")
-        self.flip_button = AnimatedButton(parent=self)
+        self.flip_button = AnimatedButton("", parent=self)
         """Switch between horizontal and vertical orientation."""
         self.flip_button.setObjectName("flip")
         for btn in (self.rotate_left, self.rotate_right, self.flip_button):
