@@ -80,6 +80,29 @@ def test_crop_rotate_zoom_flip_uses_vertical_frame_aspect() -> None:
 
 @pytest.mark.component
 @pytest.mark.parametrize(
+    ("image_shape", "flipped", "expects_portrait_crop"),
+    [
+        ((30, 20, 3), False, True),
+        ((30, 20, 3), True, False),
+        ((20, 30, 3), False, False),
+        ((20, 30, 3), True, True),
+    ],
+)
+def test_crop_rotate_zoom_defaults_to_source_orientation(
+    image_shape: tuple[int, int, int],
+    flipped: bool,
+    expects_portrait_crop: bool,
+) -> None:
+    """The frame defaults to the source orientation and flip toggles it."""
+    image = np.ones(image_shape, dtype=np.float32)
+
+    cropped = crop_rotate_zoom(image, frame_width=1.85, frame_height=1, flip=flipped)
+
+    assert (cropped.shape[0] > cropped.shape[1]) is expects_portrait_crop
+
+
+@pytest.mark.component
+@pytest.mark.parametrize(
     ("flip", "expected_shape"),
     [(False, (1000, 1500, 3)), (True, (2250, 1500, 3))],
 )

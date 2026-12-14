@@ -65,7 +65,8 @@ def crop_rotate_zoom(
 ) -> Any:  # noqa: ANN401
     """Crop and position the requested frame before applying right-angle rotation."""
     aspect = frame_width / frame_height
-    if flip:
+    source_is_portrait = image.shape[0] > image.shape[1]
+    if source_is_portrait != flip:
         aspect = 1 / aspect
 
     crop_pan, crop_tilt = pan, tilt
