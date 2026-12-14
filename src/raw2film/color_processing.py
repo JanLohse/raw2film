@@ -1,12 +1,13 @@
 """Helper functions for color math."""
 
 import math
+from typing import Any
 
 import numpy as np
 from spectral_film_lut.config import DEFAULT_DTYPE
 
 
-def XYZ_to_kelvin(XYZ):
+def XYZ_to_kelvin(XYZ: Any) -> Any:  # noqa: ANN401
     """Convert from CIE XYZ 1931 to the CCT in kelvin."""
     x = XYZ[0] / np.sum(XYZ)
     y = XYZ[1] / np.sum(XYZ)
@@ -20,7 +21,7 @@ def XYZ_to_kelvin(XYZ):
     return CCT
 
 
-def kelvin_to_XYZ(CCT):
+def kelvin_to_XYZ(CCT: Any) -> Any:  # noqa: ANN401
     """Convert from a CCT in kelvin to CIE XYZ 1931."""
     # This section is ripped from the Colour Science package:
     CCT_3 = CCT**3
@@ -45,7 +46,7 @@ def kelvin_to_XYZ(CCT):
     return XYZ
 
 
-def encode_ARRILogC3(x):
+def encode_ARRILogC3(x: Any) -> Any:  # noqa: ANN401
     """Encode the ARRI Log C3 EOTF."""
     cut, a, b, c, d, e, f = (
         0.010591,
@@ -60,7 +61,11 @@ def encode_ARRILogC3(x):
     return np.where(x > cut, (c / np.log(10)) * np.log(a * x + b) + d, e * x + f)
 
 
-def calc_exposure(rgb: np.ndarray, ref_exposure: float = 0.18, metadata: dict | None = None):
+def calc_exposure(
+    rgb: np.ndarray,
+    ref_exposure: float = 0.18,
+    metadata: dict[str, Any] | None = None,
+) -> Any:  # noqa: ANN401
     """Calculate the exposure value of the RGB image."""
     lum_mat = rgb[::2, ::2, 1]
 
@@ -87,7 +92,13 @@ def calc_exposure(rgb: np.ndarray, ref_exposure: float = 0.18, metadata: dict | 
     return exp_comp
 
 
-def xyz_to_srgb(XYZ, M=None, output_uint8=True, clip=True, apply_matrix=True):
+def xyz_to_srgb(
+    XYZ: Any,  # noqa: ANN401
+    M: Any = None,  # noqa: ANN401
+    output_uint8: Any = True,  # noqa: ANN401
+    clip: Any = True,  # noqa: ANN401
+    apply_matrix: Any = True,  # noqa: ANN401
+) -> Any:  # noqa: ANN401
     """Convert from XYZ (D65) to sRGB using CuPy.
 
     Parameters
@@ -143,7 +154,7 @@ def xyz_to_srgb(XYZ, M=None, output_uint8=True, clip=True, apply_matrix=True):
     return RGB
 
 
-def xyz_to_displayP3(XYZ, **kwargs):
+def xyz_to_displayP3(XYZ: Any, **kwargs: Any) -> Any:  # noqa: ANN401
     """Convert from CIE XYZ 1931 to diplay P3 gamut."""
     M = np.array(
         [
@@ -157,7 +168,7 @@ def xyz_to_displayP3(XYZ, **kwargs):
     return xyz_to_srgb(XYZ, M, **kwargs)
 
 
-def rec709_to_displayP3(rgb):
+def rec709_to_displayP3(rgb: Any) -> Any:  # noqa: ANN401
     """Convert from rec. 709 to diplay P3 gamut."""
     M = np.array(
         [

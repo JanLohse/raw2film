@@ -2,6 +2,7 @@
 
 import io
 import logging
+from typing import Any
 
 import rawpy
 from PIL import Image, ImageOps
@@ -50,13 +51,13 @@ class _ThumbnailSignals(QObject):
 class _ThumbnailLoader(QRunnable):
     """Extract and decode an embedded thumbnail away from the GUI thread."""
 
-    def __init__(self, image_path, generation):
+    def __init__(self, image_path: Any, generation: Any) -> None:  # noqa: ANN401
         super().__init__()
         self.image_path = image_path
         self.generation = generation
         self.signals = _ThumbnailSignals()
 
-    def run(self):
+    def run(self) -> None:
         """Decode an embedded thumbnail and return an owned QImage."""
         try:
             with rawpy.imread(self.image_path) as raw:
@@ -82,12 +83,12 @@ class _ThumbnailLoader(QRunnable):
 class RoundedLabel(QLabel):
     """A label with rounded corners."""
 
-    def __init__(self, radius=12, *args, **kwargs):  # noqa: D107
+    def __init__(self, radius: Any = 12, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401, D107
         super().__init__(*args, **kwargs)
         self.radius = radius
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
-    def paintEvent(self, event):  # noqa: D102
+    def paintEvent(self, event: Any) -> None:  # noqa: ANN401, D102
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -127,7 +128,7 @@ _thumbnail_color = {
 class Thumbnail(QFrame):
     """A thumbnail frame for the image bar."""
 
-    def __init__(self, image_path, parent=None):  # noqa: D107
+    def __init__(self, image_path: Any, parent: Any = None) -> None:  # noqa: ANN401, D107
         super().__init__(parent)
         self.image_path = image_path
         self.setToolTip(image_path)
@@ -170,17 +171,17 @@ class Thumbnail(QFrame):
         self.loading = False
         self.failed = False
 
-    def resizeEvent(self, event):
+    def resizeEvent(self, event: Any) -> None:  # noqa: ANN401
         """Keep the settings indicator aligned when the thumbnail is resized."""
         self.settings_dot.move(self.width() - self.settings_dot.width() - 6, 6)
         self.settings_dot.raise_()
 
-    def setPixmap(self, pixmap: QPixmap):  # noqa: D102
+    def setPixmap(self, pixmap: QPixmap) -> None:  # noqa: D102  # noqa: ANN401
         if pixmap:
             self._pixmap = pixmap
             self.label.setPixmap(pixmap)
 
-    def set_state(self, state="default"):
+    def set_state(self, state: Any = "default") -> None:  # noqa: ANN401
         """Apply the visual state for the thumbnail."""
         bq_color = _thumbnail_color.get(state, _thumbnail_color["default"])
         outline_thickness = 3
@@ -192,7 +193,7 @@ class Thumbnail(QFrame):
 }}
 """)
 
-    def set_settings_profile(self, profile: str | None, color=None):
+    def set_settings_profile(self, profile: str | None, color: Any = None) -> None:  # noqa: ANN401
         """Show the settings indicator in the assigned profile color."""
         self.settings_dot.setVisible(profile is not None)
         if profile is not None:
@@ -207,10 +208,10 @@ class Thumbnail(QFrame):
                 """
             )
 
-    def sizeHint(self):  # noqa: D102
+    def sizeHint(self) -> Any:  # noqa: ANN401, D102
         return QSize(120, 120)
 
-    def minimumSizeHint(self):  # noqa: D102
+    def minimumSizeHint(self) -> Any:  # noqa: ANN401, D102
         return QSize(120, 120)
 
 
@@ -224,7 +225,7 @@ class ImageBar(QScrollArea):
     images_empty = Signal()
     """Emitted when the image list becomes empty after closing images."""
 
-    def __init__(self):  # noqa: D107
+    def __init__(self) -> None:  # noqa: D107  # noqa: ANN401
         super().__init__()
         self.selected_label = None
         self.highlighted_labels = set()
@@ -260,7 +261,7 @@ class ImageBar(QScrollArea):
 
         self.setWidget(self.container)
 
-        def create_shortcut(key_sequence: str, func, name: str | None = None):
+        def create_shortcut(key_sequence: str, func: Any, name: str | None = None) -> None:  # noqa: ANN401
             shortcut = QShortcut(QKeySequence(key_sequence), self)
             if name is not None:
                 shortcut.setObjectName(name)
@@ -283,7 +284,7 @@ class ImageBar(QScrollArea):
         self.horizontalScrollBar().valueChanged.connect(self.check_visible)
         self.horizontalScrollBar().rangeChanged.connect(self.check_visible)
 
-    def resizeEvent(self, event):  # noqa: D102
+    def resizeEvent(self, event: Any) -> None:  # noqa: ANN401, D102
         anchor = self._center_thumbnail()
         super().resizeEvent(event)
         self._update_thumbnail_sizes()
@@ -292,10 +293,10 @@ class ImageBar(QScrollArea):
             generation = self._resize_generation
             QTimer.singleShot(0, lambda: self._restore_resize_anchor(anchor, generation))
 
-    def sizeHint(self):  # noqa: D102
+    def sizeHint(self) -> Any:  # noqa: ANN401, D102
         return QSize(super().sizeHint().width(), self.height_hint)
 
-    def clear_images(self):
+    def clear_images(self) -> None:
         """Remove all thumbnails from the image bar."""
         self._load_generation += 1
         for label in self._pending_labels:
@@ -309,37 +310,37 @@ class ImageBar(QScrollArea):
         self.highlighted_labels = set()
         self.selected_label = None
 
-    def _state_for_label(self, label):
+    def _state_for_label(self, label: Any) -> str:  # noqa: ANN401
         if label == self.selected_label:
             return "selected"
         if label in self.highlighted_labels:
             return "highlighted"
         return "default"
 
-    def refresh_thumbnail_states(self):
+    def refresh_thumbnail_states(self) -> None:
         """Refresh selection and settings indicators for every thumbnail."""
         for label in self.image_labels:
             self._refresh_thumbnail_state(label)
 
-    def _refresh_thumbnail_state(self, label):
+    def _refresh_thumbnail_state(self, label: Any) -> None:  # noqa: ANN401
         """Refresh the visual state for one thumbnail."""
         label.set_state(self._state_for_label(label))
         profile = self.settings_images.get(label.image_path.split("/")[-1])
         color = self.profile_colors.get(profile)
         label.set_settings_profile(profile, color)
 
-    def _refresh_thumbnail_states(self, labels):
+    def _refresh_thumbnail_states(self, labels: Any) -> None:  # noqa: ANN401
         """Refresh only thumbnails whose visual state may have changed."""
         for label in labels:
             self._refresh_thumbnail_state(label)
 
-    def _refresh_thumbnail_settings(self, image_names):
+    def _refresh_thumbnail_settings(self, image_names: Any) -> None:  # noqa: ANN401
         """Refresh profile indicators for thumbnails with the given basenames."""
         for image_name in image_names:
             for label in self._labels_by_image_name.get(image_name, ()):
                 self._refresh_thumbnail_state(label)
 
-    def set_settings_images(self, image_profiles):
+    def set_settings_images(self, image_profiles: Any) -> None:  # noqa: ANN401
         """Replace thumbnail profile assignments and refresh only changed dots."""
         settings_images = {
             image_path.split("/")[-1]: profile for image_path, profile in image_profiles.items()
@@ -354,7 +355,7 @@ class ImageBar(QScrollArea):
         self.settings_images = settings_images
         self._refresh_thumbnail_settings(changed_names)
 
-    def set_image_profiles(self, image_profiles):
+    def set_image_profiles(self, image_profiles: Any) -> None:  # noqa: ANN401
         """Update profile assignments for only the specified image basenames."""
         changed_names = set()
         for image_name, profile in image_profiles.items():
@@ -368,14 +369,14 @@ class ImageBar(QScrollArea):
                 changed_names.add(image_name)
         self._refresh_thumbnail_settings(changed_names)
 
-    def set_profile_colors(self, profile_colors):
+    def set_profile_colors(self, profile_colors: Any) -> None:  # noqa: ANN401
         """Update the colors used by image profile indicators."""
         if profile_colors == self.profile_colors:
             return
         self.profile_colors = profile_colors
         self.refresh_thumbnail_states()
 
-    def load_images(self, image_paths):
+    def load_images(self, image_paths: Any) -> None:  # noqa: ANN401
         """Load thumbnails for a sorted collection of image paths."""
         self.clear_images()
         for img_path in sorted(image_paths, key=lambda x: x.split("/")[-1]):
@@ -392,14 +393,14 @@ class ImageBar(QScrollArea):
 
         QTimer.singleShot(0, self.check_visible)
 
-    def _update_thumbnail_sizes(self):
+    def _update_thumbnail_sizes(self) -> None:
         """Size all thumbnail tiles to the available image-bar height."""
         side = max(1, self.viewport().height())
         for label in self.image_labels:
             if label.size() != QSize(side, side):
                 label.setFixedSize(side, side)
 
-    def _center_thumbnail(self):
+    def _center_thumbnail(self) -> Any:  # noqa: ANN401
         """Return the thumbnail currently closest to the viewport center."""
         if not self.image_labels:
             return None
@@ -409,14 +410,14 @@ class ImageBar(QScrollArea):
             key=lambda label: abs(label.x() + label.width() / 2 - center_x),
         )
 
-    def _restore_resize_anchor(self, label, generation):
+    def _restore_resize_anchor(self, label: Any, generation: Any) -> None:  # noqa: ANN401
         """Keep the same thumbnail centered after the layout has resized."""
         if generation != self._resize_generation or label not in self.image_labels:
             return
         center_x = label.mapTo(self.container, label.rect().center()).x()
         self.horizontalScrollBar().setValue(round(center_x - self.viewport().width() / 2))
 
-    def label_mouse_event(self, event, label):
+    def label_mouse_event(self, event: Any, label: Any) -> None:  # noqa: ANN401
         """Handle mouse selection and copy-settings actions on a thumbnail."""
         if event.button() == Qt.MouseButton.LeftButton:
             if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
@@ -428,7 +429,7 @@ class ImageBar(QScrollArea):
         elif event.button() == Qt.MouseButton.MiddleButton:
             self.copy_settings.emit(label.image_path)
 
-    def highlight_shift(self, label):
+    def highlight_shift(self, label: Any) -> None:  # noqa: ANN401
         """Extend the highlighted range from the selected image to a label."""
         if self.selected_label is None or self.selected_label == label:
             return
@@ -444,7 +445,7 @@ class ImageBar(QScrollArea):
         }
         self._refresh_thumbnail_states(previous_highlights ^ self.highlighted_labels)
 
-    def highlight_image(self, label, friendly=False):
+    def highlight_image(self, label: Any, friendly: Any = False) -> None:  # noqa: ANN401
         """Toggle one image in the highlighted selection."""
         if self.selected_label != label:
             if label in self.highlighted_labels and not friendly:
@@ -453,7 +454,7 @@ class ImageBar(QScrollArea):
                 self.highlighted_labels.add(label)
             self._refresh_thumbnail_state(label)
 
-    def highlight_all(self):
+    def highlight_all(self) -> None:
         """Select or clear all thumbnails."""
         if len(self.highlighted_labels) == len(self.image_labels):
             self.highlighted_labels = set()
@@ -461,7 +462,7 @@ class ImageBar(QScrollArea):
             self.highlighted_labels = set(self.image_labels)
         self.refresh_thumbnail_states()
 
-    def select_image(self, label):
+    def select_image(self, label: Any) -> None:  # noqa: ANN401
         """Select an image and emit its path to update the application."""
         if label == self.selected_label:
             return
@@ -484,18 +485,18 @@ class ImageBar(QScrollArea):
         self.image_changed.emit(label.image_path)
         self.ensure_visible(label)
 
-    def wheelEvent(self, event: QWheelEvent):  # noqa: D102
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: D102  # noqa: ANN401
         delta = event.angleDelta().y()
         self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta)
 
-    def current_image(self):
+    def current_image(self) -> Any:  # noqa: ANN401
         """Return the path of the currently selected image, if any."""
         if self.selected_label is None:
             return None
         else:
             return self.selected_label.image_path
 
-    def arrow_pressed(self, key, shift=False):
+    def arrow_pressed(self, key: Any, shift: Any = False) -> None:  # noqa: ANN401
         """Move selection with the left or right arrow key."""
         if not self.image_labels:
             return
@@ -515,7 +516,7 @@ class ImageBar(QScrollArea):
             self.highlight_image(self.image_labels[target_index], friendly=True)
         self.select_image(self.image_labels[target_index])
 
-    def ensure_visible(self, label):
+    def ensure_visible(self, label: Any) -> None:  # noqa: ANN401
         """Scrolls the view to make sure the selected image is visible."""
         x = label.pos().x()
         label_width = label.width()
@@ -526,15 +527,15 @@ class ImageBar(QScrollArea):
         elif x + label_width > scrollbar_x + area_width:
             self.horizontalScrollBar().setValue(x - area_width + 2 * label_width)
 
-    def get_highlighted(self):
+    def get_highlighted(self) -> Any:  # noqa: ANN401
         """Return sorted paths for all highlighted images."""
         return sorted([label.image_path for label in self.highlighted_labels])
 
-    def get_all(self):
+    def get_all(self) -> Any:  # noqa: ANN401
         """Return paths for all loaded images."""
         return [label.image_path for label in self.image_labels]
 
-    def close_labels(self, labels):
+    def close_labels(self, labels: Any) -> Any:  # noqa: ANN401
         """Close thumbnails and return the index for the next selection."""
         # Copy labels to avoid modifying the iterable while iterating
         labels_to_close = list(labels)
@@ -579,14 +580,14 @@ class ImageBar(QScrollArea):
             self.images_empty.emit()
         return new_selected
 
-    def close_highlighted(self):
+    def close_highlighted(self) -> None:
         """Close every highlighted thumbnail."""
         new_selected = self.close_labels(self.highlighted_labels)
         self.highlighted_labels = set()
         if self.image_labels:
             self.select_image(self.image_labels[new_selected])
 
-    def deselect_all(self):
+    def deselect_all(self) -> None:
         """Reset the selection while preserving the current image."""
         previous_highlights = self.highlighted_labels
         if self.selected_label is not None:
@@ -595,7 +596,7 @@ class ImageBar(QScrollArea):
             self.highlighted_labels = set()
         self._refresh_thumbnail_states(previous_highlights ^ self.highlighted_labels)
 
-    def close_single_image(self, src):
+    def close_single_image(self, src: Any) -> None:  # noqa: ANN401
         """Close the thumbnail matching an image path."""
         for label in self.image_labels:
             if label.image_path == src:
@@ -608,7 +609,7 @@ class ImageBar(QScrollArea):
                     self.select_image(self.image_labels[new_selected])
                 return
 
-    def check_visible(self):
+    def check_visible(self) -> None:
         """Queue thumbnails near the visible viewport without blocking the GUI."""
         if not self.image_labels:
             return
@@ -637,7 +638,7 @@ class ImageBar(QScrollArea):
                 self._pending_labels.append(label)
         self._dispatch_thumbnail_loads()
 
-    def _dispatch_thumbnail_loads(self):
+    def _dispatch_thumbnail_loads(self) -> None:
         """Start only a small number of nearby loads at a time."""
         while self._pending_labels and self._active_loads < self.threadpool.maxThreadCount():
             label = self._pending_labels.pop(0)
@@ -647,7 +648,12 @@ class ImageBar(QScrollArea):
             self._active_loads += 1
             self.threadpool.start(worker)
 
-    def _thumbnail_loaded(self, image_path, generation, image):
+    def _thumbnail_loaded(
+        self,
+        image_path: Any,  # noqa: ANN401
+        generation: Any,  # noqa: ANN401
+        image: Any,  # noqa: ANN401
+    ) -> None:
         """Apply a decoded thumbnail if it still belongs to the current image list."""
         self._active_loads -= 1
         if generation != self._load_generation:
@@ -661,7 +667,7 @@ class ImageBar(QScrollArea):
                 break
         self._dispatch_thumbnail_loads()
 
-    def _thumbnail_failed(self, image_path, generation):
+    def _thumbnail_failed(self, image_path: Any, generation: Any) -> None:  # noqa: ANN401
         """Keep failed thumbnails as placeholders and avoid repeatedly retrying them."""
         self._active_loads -= 1
         if generation != self._load_generation:

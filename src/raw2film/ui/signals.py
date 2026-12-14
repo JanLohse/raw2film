@@ -1,5 +1,7 @@
 """Connect the main window controls to their handlers."""
 
+from typing import Any
+
 from PySide6.QtGui import (
     QKeySequence,
     QShortcut,
@@ -9,9 +11,9 @@ from PySide6.QtGui import (
 class SignalSetupMixin:
     """Connect the main window controls to their handlers."""
 
-    def _connect_controls(self):
+    def _connect_controls(self) -> None:
         # Helper Method
-        def create_shortcut(key_sequence: str, func, name: str | None = None):
+        def create_shortcut(key_sequence: str, func: Any, name: str | None = None) -> None:  # noqa: ANN401
             shortcut = QShortcut(QKeySequence(key_sequence), self)
             if name is not None:
                 shortcut.setObjectName(name)

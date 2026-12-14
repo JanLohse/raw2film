@@ -3,6 +3,7 @@
 import math
 from collections.abc import Callable
 from functools import lru_cache
+from typing import Any
 
 import cv2 as cv
 import lensfunpy
@@ -18,7 +19,10 @@ from raw2film.raw_conversion import CANVAS_MODES
 
 
 def lens_correction(
-    rgb: np.ndarray, metadata: dict, cam: str | None, lens: str | None
+    rgb: np.ndarray,
+    metadata: dict[str, Any],
+    cam: str | None,
+    lens: str | None,
 ) -> np.ndarray:
     """Apply lens correction using lensfunpy."""
     # noinspection PyUnresolvedReferences
@@ -124,7 +128,14 @@ def rotate(
     return rgb
 
 
-def crop_image(rgb: np.ndarray, zoom=1, aspect=1.5, flip=False, pan=0, tilt=0) -> np.ndarray:
+def crop_image(
+    rgb: np.ndarray,
+    zoom: Any = 1,  # noqa: ANN401
+    aspect: Any = 1.5,  # noqa: ANN401
+    flip: Any = False,  # noqa: ANN401
+    pan: Any = 0,  # noqa: ANN401
+    tilt: Any = 0,  # noqa: ANN401
+) -> np.ndarray:
     """Crop RGB data to aspect ratio and pan/tilt within available image bounds."""
     source = rgb
     x, y, _ = rgb.shape
@@ -170,16 +181,20 @@ def crop_image(rgb: np.ndarray, zoom=1, aspect=1.5, flip=False, pan=0, tilt=0) -
     ]
 
 
-def mtf_curve(logf, vals):
+def mtf_curve(logf: Any, vals: Any) -> Any:  # noqa: ANN401
     """Turn mtf values into an interpolated function on log space."""
 
-    def func(x):
+    def func(x: Any) -> Any:  # noqa: ANN401
         return np.interp(np.log1p(x), logf, vals, left=1, right=0)
 
     return func
 
 
-def compute_kernel_from_function(func, kernel_size_mm, pixel_size_mm):
+def compute_kernel_from_function(
+    func: Any,  # noqa: ANN401
+    kernel_size_mm: Any,  # noqa: ANN401
+    pixel_size_mm: Any,  # noqa: ANN401
+) -> Any:  # noqa: ANN401
     """Compute a convolution kernel from an MTF function."""
     kernel_size = round(kernel_size_mm / pixel_size_mm)
     if kernel_size % 2 == 0:
@@ -216,7 +231,7 @@ def convolve_2d(rgb: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     return rgb
 
 
-def mtf_kernel_layer(logf, vals, scale):
+def mtf_kernel_layer(logf: Any, vals: Any, scale: Any) -> Any:  # noqa: ANN401
     """Build a MTF convolution kernel for an image scale."""
     mtf_func = mtf_curve(np.asarray(logf), np.asarray(vals))
     kernel = compute_kernel_from_function(mtf_func, 0.1, 1 / scale)
@@ -226,10 +241,10 @@ def mtf_kernel_layer(logf, vals, scale):
 @lru_cache(maxsize=50)
 def mtf_kernel(
     stock: FilmSpectral,
-    scale,
+    scale: Any,  # noqa: ANN401
     sharpening_strength: float = 0.0,
     sharpening_sigma: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Cache a mtf convolution kernel."""
     kernel = np.stack(
         [mtf_kernel_layer(logf, vals, scale) for logf, vals in stock.mtf],
@@ -250,16 +265,16 @@ def film_sharpness(
     rgb: np.ndarray,
     stock: FilmSpectral,
     scale: float,
-    sharpening_strength,
-    sharpening_sigma,
-):
+    sharpening_strength: Any,  # noqa: ANN401
+    sharpening_sigma: Any,  # noqa: ANN401
+) -> Any:  # noqa: ANN401
     """Apply the sharpness and micro-contrast of a film stock ot an image."""
     kernel = mtf_kernel(stock, scale, sharpening_strength, sharpening_sigma)
     return convolve_2d(rgb, kernel)
 
 
 @njit
-def exponential_blur_kernel(size):
+def exponential_blur_kernel(size: Any) -> Any:  # noqa: ANN401
     """Compute an exponential blur kernel for halation."""
     radius = size / 2
     size = 2 * math.floor(math.ceil(size) / 2) + 1
@@ -287,7 +302,7 @@ def apply_grain(
     bw_grain: bool = False,
     adx: bool = True,
     grain_intensity: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Apply a grain filter to an image."""
     grain = generate_grain(
         rgb.shape, scale, grain_size_mm, bw_grain, cached=True, grain_sigma=grain_sigma
@@ -310,7 +325,7 @@ def compute_halation_kernel(
     halation_blue_factor: float = 0.0,
     halation_intensity: float = 1.0,
     bw: bool = False,
-):
+) -> Any:  # noqa: ANN401
     """Compute an RGB kernel for the halation effect."""
     if bw:
         halation_red_factor = halation_green_factor
@@ -353,11 +368,11 @@ def halation(
 
 
 def get_canvas_data(
-    shape,
+    shape: Any,  # noqa: ANN401
     canvas_mode: CANVAS_MODES,
     canvas_scale: float = 1.0,
     canvas_ratio: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Calculate the output canvas size, color, and offset."""
     if "white" in canvas_mode:
         canvas_color = (255, 255, 255)
@@ -406,7 +421,7 @@ def add_canvas(
     canvas_mode: CANVAS_MODES,
     canvas_scale: float = 1.0,
     canvas_ratio: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Add a background canvas to an image."""
     if canvas_mode == "No":
         return image
@@ -421,7 +436,11 @@ def add_canvas(
     return canvas.astype(dtype="uint8")
 
 
-def down_up_blur(image: np.ndarray, scale: int = 50, func: Callable | None = None):
+def down_up_blur(
+    image: np.ndarray,
+    scale: int = 50,
+    func: Callable[..., Any] | None = None,
+) -> Any:  # noqa: ANN401
     """Blur an image by downsampling and upsampling.
 
     This is very fast on CPU compared with accurate blur filters.
@@ -460,14 +479,14 @@ def burn(
     negative_film: FilmSpectral,
     highlight_burn: float,
     burn_scale: float,
-):
+) -> Any:  # noqa: ANN401
     """Simulate highlight burning in the log exposure stage.
 
     The burn amount is interpreted in stops: a value of 1.0 reduces fully burned
     highlights by one stop, 2.0 by two stops, and so on.
     """
 
-    def func(x):
+    def func(x: Any) -> Any:  # noqa: ANN401
         return np.clip(
             x - negative_film.log_H_ref[1 if len(negative_film.log_H_ref) > 1 else 0],
             0,
@@ -502,7 +521,7 @@ def gaussian_kernel_1d(size: int, sigma: float) -> np.ndarray:
 
 
 @njit(parallel=True)
-def blur_horizontal_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray):
+def blur_horizontal_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray) -> Any:  # noqa: ANN401
     """Horizontal blur with a mask."""
     h, w, c = image.shape
     k = kernel.shape[0] // 2
@@ -525,7 +544,7 @@ def blur_horizontal_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.
 
 
 @njit(parallel=True)
-def blur_vertical_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray):
+def blur_vertical_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray) -> Any:  # noqa: ANN401
     """Vertical blur with a mask."""
     h, w, c = image.shape
     k = kernel.shape[0] // 2
@@ -547,7 +566,7 @@ def blur_vertical_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.nd
 
 
 @njit
-def gaussian_blur_separable_masked(image, kernel, blur_channels):
+def gaussian_blur_separable_masked(image: Any, kernel: Any, blur_channels: Any) -> Any:  # noqa: ANN401
     """Apply a separable Gaussian blur to selected channels.
 
     Parameters
@@ -566,7 +585,7 @@ def gaussian_blur_separable_masked(image, kernel, blur_channels):
 
 
 @njit(parallel=True)
-def XYZ_to_xyY(image: np.ndarray, eps: float = 1e-8):
+def XYZ_to_xyY(image: np.ndarray, eps: float = 1e-8) -> Any:  # noqa: ANN401
     """Convert CIE XYZ values to xyY."""
     h, w, _ = image.shape
     out = np.empty_like(image)
@@ -591,7 +610,7 @@ def XYZ_to_xyY(image: np.ndarray, eps: float = 1e-8):
 
 
 @njit(parallel=True)
-def xyY_to_XYZ(image: np.ndarray, eps: float = 1e-8):
+def xyY_to_XYZ(image: np.ndarray, eps: float = 1e-8) -> Any:  # noqa: ANN401
     """Convert CIE xyY values to XYZ."""
     h, w, _ = image.shape
     out = np.empty_like(image)
@@ -616,7 +635,7 @@ def xyY_to_XYZ(image: np.ndarray, eps: float = 1e-8):
 
 
 @njit
-def chroma_nr_filter(image: np.ndarray, size: int = 0):
+def chroma_nr_filter(image: np.ndarray, size: int = 0) -> Any:  # noqa: ANN401
     """Reduce chroma noise by blurring only color channels."""
     image = XYZ_to_xyY(image)
     size = int(size) * 2 + 1

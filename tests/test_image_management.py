@@ -1,5 +1,7 @@
 """Tests for image management and profile indicators."""
 
+from typing import Any, Never
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -19,13 +21,13 @@ from raw2film.ui.image_management import (
 
 
 @pytest.fixture
-def qapp():
+def qapp() -> Any:  # noqa: ANN401
     """Provide the Qt application needed for widget behavior tests."""
     return QApplication.instance() or QApplication([])
 
 
 @pytest.mark.component
-def test_profile_colors_are_distinct_and_valid():
+def test_profile_colors_are_distinct_and_valid() -> None:
     """Golden-ratio OKLCH hue rotation produces distinct displayable colors."""
     colors = [_profile_color(index) for index in range(12)]
 
@@ -54,7 +56,7 @@ def test_profile_colors_are_distinct_and_valid():
 
 
 @pytest.mark.component
-def test_profile_color_is_applied_to_dot_and_selector(qapp):
+def test_profile_color_is_applied_to_dot_and_selector(qapp: Any) -> None:  # noqa: ANN401
     """The thumbnail indicator and profile selector use matching colored dots."""
     color = _profile_color(1)
     thumbnail = Thumbnail("image.raw")
@@ -66,7 +68,7 @@ def test_profile_color_is_applied_to_dot_and_selector(qapp):
     assert color.name() in thumbnail.settings_dot.styleSheet()
 
     class _ImageBar:
-        def set_profile_colors(self, colors):
+        def set_profile_colors(self, colors: Any) -> None:  # noqa: ANN401
             self.profile_colors = colors
 
     class _Harness(ImageManagementMixin):
@@ -88,21 +90,21 @@ def test_profile_color_is_applied_to_dot_and_selector(qapp):
 
 
 @pytest.mark.component
-def test_setting_changed_updates_only_highlighted_thumbnail_profiles(monkeypatch):
+def test_setting_changed_updates_only_highlighted_thumbnail_profiles(monkeypatch: Any) -> None:  # noqa: ANN401
     """Changing profiles avoids rebuilding thumbnail state for all open images."""
 
     class _ImageBar:
-        def current_image(self):
+        def current_image(self) -> str:
             return "/images/selected.raw"
 
-        def get_highlighted(self):
+        def get_highlighted(self) -> Any:  # noqa: ANN401
             return ["/images/selected.raw"]
 
-        def set_image_profiles(self, profiles):
+        def set_image_profiles(self, profiles: Any) -> None:  # noqa: ANN401
             self.updated_profiles = profiles
 
     class _Host(ImageManagementMixin):
-        def __init__(self):
+        def __init__(self) -> None:
             self.loading = False
             self.save_timer = float("inf")
             self.dflt_img_params = {}
@@ -120,17 +122,17 @@ def test_setting_changed_updates_only_highlighted_thumbnail_profiles(monkeypatch
             self.exp_wb = self._ExpWb()
 
         class _ProfileSelector:
-            def currentText(self):
+            def currentText(self) -> str:
                 return "New profile"
 
         class _ExpWb:
-            def getValue(self):
+            def getValue(self) -> int:
                 return 6500
 
-        def parameter_changed(self):
+        def parameter_changed(self) -> None:
             pass
 
-        def sync_thumbnail_settings(self):
+        def sync_thumbnail_settings(self) -> Never:
             raise AssertionError("Profile changes must not synchronize every image")
 
     monkeypatch.setattr("raw2film.ui.image_management.time.time", lambda: 1)
@@ -143,14 +145,14 @@ def test_setting_changed_updates_only_highlighted_thumbnail_profiles(monkeypatch
 
 
 class _ValueControl:
-    def __init__(self, value=None, on_change=None):
+    def __init__(self, value: Any = None, on_change: Any = None) -> None:  # noqa: ANN401
         self.value = value
         self.on_change = on_change
 
-    def getValue(self):
+    def getValue(self) -> Any:  # noqa: ANN401
         return self.value
 
-    def setValue(self, value):
+    def setValue(self, value: Any) -> None:  # noqa: ANN401
         changed = value != self.value
         self.value = value
         if changed and self.on_change is not None:
@@ -158,20 +160,20 @@ class _ValueControl:
 
 
 class _TextSelector:
-    def __init__(self):
+    def __init__(self) -> None:
         self.value = None
 
-    def setCurrentText(self, value):
+    def setCurrentText(self, value: Any) -> None:  # noqa: ANN401
         self.value = value
 
 
 class _Signal:
-    def emit(self, *_args):
+    def emit(self, *_args: Any) -> None:  # noqa: ANN401
         pass
 
 
 class _WhiteBalanceHost(ImageManagementMixin):
-    def __init__(self, kelvin=5500, tint=0.0):
+    def __init__(self, kelvin: Any = 5500, tint: Any = 0.0) -> None:  # noqa: ANN401
         self.wb_modes = {
             "Default": (6000, 0.0),
             "Daylight": (5500, 0.0),
@@ -206,29 +208,29 @@ class _WhiteBalanceHost(ImageManagementMixin):
         self.tint.on_change = lambda value: self.setting_changed(value, "tint")
 
     class _ProfileSelector:
-        def currentText(self):
+        def currentText(self) -> str:
             return "Default"
 
     class _ImageBar:
-        def current_image(self):
+        def current_image(self) -> str:
             return "/images/selected.raw"
 
-        def get_highlighted(self):
+        def get_highlighted(self) -> Any:  # noqa: ANN401
             return ["/images/selected.raw"]
 
-        def set_image_profiles(self, _profiles):
+        def set_image_profiles(self, _profiles: Any) -> None:  # noqa: ANN401
             pass
 
-    def _ensure_image_metadata(self, src_short, _src):
+    def _ensure_image_metadata(self, src_short: Any, _src: Any) -> None:  # noqa: ANN401
         self.image_params.setdefault(src_short, {})
 
-    def load_image_params(self, src, _full_src):
+    def load_image_params(self, src: Any, _full_src: Any) -> None:  # noqa: ANN401
         self.loaded_params = self.image_params[src]
 
-    def parameter_changed(self):
+    def parameter_changed(self) -> None:
         pass
 
-    def start_worker(self, *_args, **_kwargs):
+    def start_worker(self, *_args: Any, **_kwargs: Any) -> Never:  # noqa: ANN401
         raise AssertionError("This test should not start a metadata worker")
 
 
@@ -236,7 +238,7 @@ class _WhiteBalanceHost(ImageManagementMixin):
 class TestWhiteBalance:
     """Cover white-balance image defaults and preset transitions."""
 
-    def test_new_image_inherits_kelvin_and_tint(self, monkeypatch):
+    def test_new_image_inherits_kelvin_and_tint(self, monkeypatch: Any) -> None:  # noqa: ANN401
         """Unedited images inherit both current controls on selection."""
         monkeypatch.setattr("raw2film.ui.image_management.load_metadata", lambda _src: {})
         host = _WhiteBalanceHost(kelvin=4800, tint=-0.17)
@@ -246,7 +248,7 @@ class TestWhiteBalance:
         assert host.loaded_params["exp_kelvin"] == 4800
         assert host.loaded_params["tint"] == -0.17
 
-    def test_preset_sets_kelvin_and_neutral_tint(self):
+    def test_preset_sets_kelvin_and_neutral_tint(self) -> None:
         """Selecting a preset applies its Kelvin and tint without losing its label."""
         host = _WhiteBalanceHost(kelvin=5500, tint=0.1)
         host.wb_mode.value = "Fluorescent"
@@ -257,7 +259,7 @@ class TestWhiteBalance:
         assert host.tint.value == 0.0
         assert host.wb_mode.value == "Fluorescent"
 
-    def test_custom_tint_selects_custom_mode(self):
+    def test_custom_tint_selects_custom_mode(self) -> None:
         """A non-neutral tint does not retain a preset label."""
         host = _WhiteBalanceHost(kelvin=5500, tint=0.1)
 
@@ -265,7 +267,7 @@ class TestWhiteBalance:
 
         assert host.wb_mode.value == "Custom"
 
-    def test_preset_tint_matches_slider_precision(self):
+    def test_preset_tint_matches_slider_precision(self) -> None:
         """Floating-point noise around neutral tint still matches a preset."""
         host = _WhiteBalanceHost(kelvin=7500, tint=1e-10)
 

@@ -2,7 +2,7 @@
 
 import math
 from functools import cache
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import rawpy
@@ -29,7 +29,7 @@ CANVAS_MODES = Literal[
 """Available canvas modes."""
 
 
-def raw_to_linear(src, half_size=True):
+def raw_to_linear(src: Any, half_size: Any = True) -> Any:  # noqa: ANN401
     """Load linear raw data using rawpy."""
     # convert raw file to linear data
     with rawpy.imread(src) as raw:
@@ -54,15 +54,15 @@ def raw_to_linear(src, half_size=True):
 
 def crop_rotate_zoom(
     image: np.ndarray,
-    frame_width: int | float = 36,
-    frame_height: int | float = 24,
+    frame_width: float = 36,
+    frame_height: float = 24,
     rotation: float = 0.0,
     zoom: float = 1.0,
     rotate_times: int = 0,
     flip: bool = False,
     pan: float = 0.0,
     tilt: float = 0.0,
-):
+) -> Any:  # noqa: ANN401
     """Crop and position the requested frame before applying right-angle rotation."""
     aspect = frame_width / frame_height
     if flip:
@@ -103,6 +103,6 @@ def crop_rotate_zoom(
 
 
 @cache
-def create_lut_cached(*args, **kwargs):
+def create_lut_cached(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
     """Cache LUTs for specific settings."""
     return create_lut(*args, **kwargs)

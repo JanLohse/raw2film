@@ -3,6 +3,7 @@
 import logging
 import os
 import time
+from typing import Any
 
 from PySide6.QtCore import (
     Qt,
@@ -51,7 +52,7 @@ def _profile_icon(color: QColor) -> QIcon:
 class ImageManagementMixin:
     """Image and film-profile interactions for the main window."""
 
-    def refresh_profile_colors(self):
+    def refresh_profile_colors(self) -> None:
         """Apply consistent profile colors to the selector and image bar."""
         profile_colors = {}
         for index in range(self.profile_selector.count()):
@@ -65,7 +66,7 @@ class ImageManagementMixin:
             )
         self.image_bar.set_profile_colors(profile_colors)
 
-    def reset_image(self):
+    def reset_image(self) -> None:
         """Reset processing settings for every highlighted image."""
         for src in self.image_bar.get_highlighted():
             src_short = src.split("/")[-1]
@@ -74,21 +75,21 @@ class ImageManagementMixin:
         self.sync_thumbnail_settings()
         self.load_image(self.image_bar.selected_label.image_path)
 
-    def reset_all_images(self):
+    def reset_all_images(self) -> None:
         """Clear processing settings for all images."""
         self.image_params = {}
         self.sync_thumbnail_settings()
         if self.image_bar.selected_label is not None:
             self.load_image(self.image_bar.selected_label.image_path)
 
-    def reset_profile(self):
+    def reset_profile(self) -> None:
         """Reset the currently selected processing profile."""
         profile = self.profile_selector.currentText()
         if profile in self.profile_params:
             self.profile_params[profile] = {}
         self.load_profile_params()
 
-    def copy_settings(self, src):
+    def copy_settings(self, src: Any) -> None:  # noqa: ANN401
         """Copy the source image settings to every highlighted image."""
         src_short = src.split("/")[-1]
         if src_short in self.image_params:
@@ -111,7 +112,7 @@ class ImageManagementMixin:
         self.sync_thumbnail_settings()
         self.load_image(self.image_bar.selected_label.image_path)
 
-    def delete_highlighted(self):
+    def delete_highlighted(self) -> None:
         """Delete every highlighted image after confirmation."""
         reply = QMessageBox()
         number_images = len(self.image_bar.get_highlighted())
@@ -128,7 +129,7 @@ class ImageManagementMixin:
                 os.remove(image)
             self.image_bar.close_highlighted()
 
-    def delete_profile(self):
+    def delete_profile(self) -> None:
         """Delete the selected profile after confirmation."""
         current_profile = self.profile_selector.currentText()
         reply = QMessageBox(self)
@@ -153,7 +154,7 @@ class ImageManagementMixin:
             self.sync_thumbnail_settings()
             self.load_profile_params()
 
-    def delete_all_profiles(self):
+    def delete_all_profiles(self) -> None:
         """Delete all profiles except the default profile after confirmation."""
         reply = QMessageBox(self)
         profile_count = len(self.profile_params)
@@ -186,7 +187,7 @@ class ImageManagementMixin:
             self.sync_thumbnail_settings()
             self.load_profile_params()
 
-    def add_profile_prompt(self):
+    def add_profile_prompt(self) -> None:
         """Prompt for and add a new processing profile."""
         text, ok = QInputDialog.getText(self, "Add profile", "Profile name:")
         if ok:
@@ -197,14 +198,14 @@ class ImageManagementMixin:
             self.refresh_profile_colors()
             self.profile_selector.setCurrentText(text)
 
-    def format_changed(self, film_format: str):
+    def format_changed(self, film_format: str) -> None:
         """Update frame dimensions when a preset format is selected."""
         if film_format != "Custom" and not self.loading:
             width, height = data.FORMATS[film_format]
             self.frame_width.setText(str(width))
             self.frame_height.setText(str(height))
 
-    def _trigger_initial_image_info(self):
+    def _trigger_initial_image_info(self) -> None:
         """Load metadata and emit image information for the selected image."""
         current_img = self.image_bar.current_image()
         if current_img:
@@ -214,7 +215,7 @@ class ImageManagementMixin:
             image_params = self.image_params.get(src_short, {})
             self.info_update.emit(metadata, image_params.get("cam"), image_params.get("lens"))
 
-    def load_images(self):
+    def load_images(self) -> None:
         """Prompt for and load one or more raw image files."""
         filenames, ok = QFileDialog.getOpenFileNames(
             self,
@@ -230,7 +231,7 @@ class ImageManagementMixin:
             self.sync_thumbnail_settings()
             self._trigger_initial_image_info()
 
-    def load_folder(self):
+    def load_folder(self) -> None:
         """Prompt for and load every supported image in a folder."""
         folder = QFileDialog.getExistingDirectory(self, "Select image folder", "")
         if folder:
@@ -244,12 +245,12 @@ class ImageManagementMixin:
             self.sync_thumbnail_settings()
             self._trigger_initial_image_info()
 
-    def load_image(self, src, **kwargs):
+    def load_image(self, src: Any, **kwargs: Any) -> None:  # noqa: ANN401
         """Load an image and switch the preview stack to it."""
         self.image_stack.setCurrentWidget(self.image)
         self.start_worker(self.load_image_process, src=src)
 
-    def update_window_title(self, image_path: str | None = None):
+    def update_window_title(self, image_path: str | None = None) -> None:
         """Update the window title to show the currently selected image filename."""
         if image_path is None:
             self.setWindowTitle(f"Raw2Film {__version__}")
@@ -257,7 +258,12 @@ class ImageManagementMixin:
             filename = image_path.split("/")[-1]
             self.setWindowTitle(f"{filename} - Raw2Film {__version__}")
 
-    def _ensure_image_metadata(self, src_short, src=None, force=False):
+    def _ensure_image_metadata(
+        self,
+        src_short: Any,  # noqa: ANN401
+        src: Any = None,  # noqa: ANN401
+        force: Any = False,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         image_params = self.image_params.setdefault(src_short, {})
 
         if image_params.get("_metadata_checked") and not force:
@@ -307,7 +313,7 @@ class ImageManagementMixin:
 
         return image_params
 
-    def load_image_process(self, src, **kwargs):
+    def load_image_process(self, src: Any, **kwargs: Any) -> None:  # noqa: ANN401
         """Prepare and process a single image source."""
         src_short = src.split("/")[-1]
         self._ensure_image_metadata(src_short, src)
@@ -327,7 +333,12 @@ class ImageManagementMixin:
         if self.active:
             self.update_preview(src)
 
-    def _ensure_metadata_for_images(self, srcs, progress_callback=None, **kwargs):
+    def _ensure_metadata_for_images(
+        self,
+        srcs: Any,  # noqa: ANN401
+        progress_callback: Any = None,  # noqa: ANN401
+        **kwargs: Any,  # noqa: ANN401
+    ) -> None:
         """Worker helper: ensure metadata is available for a list of full-path srcs.
 
         This runs in a background worker to avoid blocking the UI when
@@ -343,7 +354,12 @@ class ImageManagementMixin:
                 # special to do on failure here.
                 pass
 
-    def load_raw_image(self, src, cam=None, lens=None):
+    def load_raw_image(
+        self,
+        src: Any,  # noqa: ANN401
+        cam: Any = None,  # noqa: ANN401
+        lens: Any = None,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Load and optionally lens-correct one raw image."""
         cache_key = (src, cam, lens)
         if cache_key not in self._raw_image_cache:
@@ -360,7 +376,7 @@ class ImageManagementMixin:
                 del self._raw_image_cache[next(iter(self._raw_image_cache))]
         return self._raw_image_cache[cache_key]
 
-    def changed_wb_mode(self, mode):
+    def changed_wb_mode(self, mode: Any) -> None:  # noqa: ANN401
         """Apply a preset Kelvin/tint pair or enable custom adjustment."""
         if mode != "Custom":
             kelvin, tint = self.wb_modes[mode]
@@ -371,7 +387,7 @@ class ImageManagementMixin:
             finally:
                 self._applying_wb_preset = False
 
-    def changed_negative(self, negative):
+    def changed_negative(self, negative: Any) -> None:  # noqa: ANN401
         """Update UI and profile values when the negative stock changes."""
         self.active = False
         self.print_selector.setEnabled(negative not in self.reversal_stocks)
@@ -382,7 +398,7 @@ class ImageManagementMixin:
         self.active = True
         self.profile_changed(negative, "negative_film")
 
-    def profile_changed(self, value, key):
+    def profile_changed(self, value: Any, key: Any) -> None:  # noqa: ANN401
         """Store a profile value and trigger preview reprocessing."""
         if self.loading:
             return
@@ -407,12 +423,12 @@ class ImageManagementMixin:
         self.profile_params[profile][key] = value
         self.parameter_changed()
 
-    def quick_save(self):
+    def quick_save(self) -> None:
         """Persist settings and reset the save timer."""
         self.save_settings_system()
         self.save_timer = time.time()
 
-    def sync_thumbnail_settings(self):
+    def sync_thumbnail_settings(self) -> None:
         """Update thumbnail indicators with each image's assigned profile."""
         if hasattr(self, "image_bar"):
             current_settings = {
@@ -421,7 +437,7 @@ class ImageManagementMixin:
             }
             self.image_bar.set_settings_images(current_settings)
 
-    def setting_changed(self, value, key):
+    def setting_changed(self, value: Any, key: Any) -> None:  # noqa: ANN401
         """Store a changed setting for the current profile or image."""
         if self.loading:
             return
@@ -478,7 +494,7 @@ class ImageManagementMixin:
         self.image_bar.set_image_profiles(thumbnail_profiles)
         self.parameter_changed()
 
-    def update_wb_mode(self, value, tint=None):
+    def update_wb_mode(self, value: Any, tint: Any = None) -> None:  # noqa: ANN401
         """Select a preset only when both Kelvin and tint match."""
         value = round(self.exp_wb.getValue() if value is None else value, -2)
         tint = round(self.tint.getValue() if tint is None else tint, 2)
@@ -495,22 +511,22 @@ class ImageManagementMixin:
         else:
             self.wb_mode.setCurrentText("Custom")
 
-    def setup_profile_params(self, profile, src=None):
+    def setup_profile_params(self, profile: Any, src: Any = None) -> Any:  # noqa: ANN401
         """Merge profile values with the default processing parameters."""
         if profile in self.profile_params:
             return {**self.dflt_prf_params, **self.profile_params[profile]}
         else:
             return self.dflt_prf_params
 
-    def load_image_params(self, src, full_src=None):
+    def load_image_params(self, src: Any, full_src: Any = None) -> None:  # noqa: ANN401
         """Load resolved image parameters and emit them to the UI."""
         image_params = self.setup_image_params(src, full_src)
         self.ui_update.emit(image_params)
 
-    def load_image_params_to_ui(self, image_params):
+    def load_image_params_to_ui(self, image_params: Any) -> None:  # noqa: ANN401
         """Populate widgets from a resolved image parameter dictionary."""
 
-        def set_safely(widget, method_name, key):
+        def set_safely(widget: Any, method_name: Any, key: Any) -> None:  # noqa: ANN401
             if key in image_params:
                 widget.blockSignals(True)
                 getattr(widget, method_name)(image_params[key])
@@ -551,7 +567,7 @@ class ImageManagementMixin:
 
         self.sync_thumbnail_settings()
 
-    def load_profile_params(self, profile=None):
+    def load_profile_params(self, profile: Any = None) -> None:  # noqa: ANN401
         """Load profile values into the processing controls."""
         if profile is None:
             profile = self.profile_selector.currentText()

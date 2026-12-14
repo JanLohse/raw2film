@@ -1,5 +1,7 @@
 """Tests for image processing effects."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -8,7 +10,7 @@ from raw2film.raw_conversion import crop_rotate_zoom
 
 
 @pytest.mark.component
-def test_crop_pan_and_tilt_stay_within_image_bounds():
+def test_crop_pan_and_tilt_stay_within_image_bounds() -> None:
     """Extreme pan and tilt select valid edges without changing crop dimensions."""
     image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
     image = np.repeat(image, 3, axis=2)
@@ -24,7 +26,7 @@ def test_crop_pan_and_tilt_stay_within_image_bounds():
 
 
 @pytest.mark.component
-def test_crop_pan_uses_aspect_crop_margins_without_zoom():
+def test_crop_pan_uses_aspect_crop_margins_without_zoom() -> None:
     """Pan can use margins created by the aspect crop even at 1x zoom."""
     image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
     image = np.repeat(image, 3, axis=2)
@@ -40,7 +42,7 @@ def test_crop_pan_uses_aspect_crop_margins_without_zoom():
 
 
 @pytest.mark.component
-def test_crop_rotate_zoom_tilt_uses_source_margins_without_zoom():
+def test_crop_rotate_zoom_tilt_uses_source_margins_without_zoom() -> None:
     """Tilt can shift a wide frame crop vertically at 1x zoom."""
     image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
     image = np.repeat(image, 3, axis=2)
@@ -55,7 +57,7 @@ def test_crop_rotate_zoom_tilt_uses_source_margins_without_zoom():
 
 
 @pytest.mark.component
-def test_crop_rotate_zoom_flip_uses_vertical_frame_aspect():
+def test_crop_rotate_zoom_flip_uses_vertical_frame_aspect() -> None:
     """Flip switches the crop to the inverse frame aspect."""
     image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
     image = np.repeat(image, 3, axis=2)
@@ -81,7 +83,10 @@ def test_crop_rotate_zoom_flip_uses_vertical_frame_aspect():
     ("flip", "expected_shape"),
     [(False, (1000, 1500, 3)), (True, (2250, 1500, 3))],
 )
-def test_slider_quarter_turn_uses_requested_frame_aspect(flip, expected_shape):
+def test_slider_quarter_turn_uses_requested_frame_aspect(
+    flip: Any,  # noqa: ANN401
+    expected_shape: Any,  # noqa: ANN401
+) -> None:
     """Slider rotation retains the requested frame aspect after rotating."""
     image = np.ones((1500, 2250, 3), dtype=np.float32)
 
@@ -92,7 +97,7 @@ def test_slider_quarter_turn_uses_requested_frame_aspect(flip, expected_shape):
 
 
 @pytest.mark.component
-def test_quarter_turn_pan_stays_aligned_to_original_horizontal_axis():
+def test_quarter_turn_pan_stays_aligned_to_original_horizontal_axis() -> None:
     """A clockwise quarter-turn maps source horizontal pan to output vertical pan."""
     y, x = np.indices((60, 90), dtype=np.float32)
     image = np.stack((x, y, np.ones_like(x)), axis=-1)
@@ -115,7 +120,10 @@ def test_quarter_turn_pan_stays_aligned_to_original_horizontal_axis():
     ("degrees", "expected_quarter_turns"),
     [(90, -1), (-90, 1)],
 )
-def test_exact_slider_quarter_turn_matches_rotation_direction(degrees, expected_quarter_turns):
+def test_exact_slider_quarter_turn_matches_rotation_direction(
+    degrees: Any,  # noqa: ANN401
+    expected_quarter_turns: Any,  # noqa: ANN401
+) -> None:
     """Exact slider quarter-turns use the same direction as nearby angles."""
     image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
 
@@ -126,7 +134,7 @@ def test_exact_slider_quarter_turn_matches_rotation_direction(degrees, expected_
 
 @pytest.mark.component
 @pytest.mark.parametrize("direction", [-1, 1])
-def test_rotate_button_rotates_the_same_cropped_image(direction):
+def test_rotate_button_rotates_the_same_cropped_image(direction: Any) -> None:  # noqa: ANN401
     """Either rotate button changes only the orientation of the cropped frame."""
     image = np.arange(20 * 30, dtype=np.uint16).reshape(20, 30, 1)
     image = np.repeat(image, 3, axis=2)
@@ -144,7 +152,10 @@ def test_rotate_button_rotates_the_same_cropped_image(direction):
     ("flip", "quarter_turn_shape"),
     [(False, (1000, 1500, 3)), (True, (2250, 1500, 3))],
 )
-def test_rotation_near_quarter_turn_matches_quarter_turn_aspect(flip, quarter_turn_shape):
+def test_rotation_near_quarter_turn_matches_quarter_turn_aspect(
+    flip: Any,  # noqa: ANN401
+    quarter_turn_shape: Any,  # noqa: ANN401
+) -> None:
     """89 degrees keeps nearly the same frame size as a 90-degree rotation."""
     image = np.ones((1500, 2250, 3), dtype=np.float32)
 
@@ -156,7 +167,7 @@ def test_rotation_near_quarter_turn_matches_quarter_turn_aspect(flip, quarter_tu
 
 @pytest.mark.component
 @pytest.mark.parametrize("flip", [False, True])
-def test_diagonal_rotation_uses_maximum_crop_without_zoom(flip):
+def test_diagonal_rotation_uses_maximum_crop_without_zoom(flip: Any) -> None:  # noqa: ANN401
     """A diagonal rotation retains the largest frame that fits the source."""
     image = np.ones((1500, 2250, 3), dtype=np.float32)
     aspect = 1 / 1.5 if flip else 1.5
@@ -178,7 +189,11 @@ def test_diagonal_rotation_uses_maximum_crop_without_zoom(flip):
     ("aspect", "pan", "tilt"),
     [(1.5, -1, 0), (1.5, 1, 0), (3, 0, -1), (3, 0, 1)],
 )
-def test_pan_and_tilt_follow_original_frame_axes_with_angle_rotation(aspect, pan, tilt):
+def test_pan_and_tilt_follow_original_frame_axes_with_angle_rotation(
+    aspect: Any,  # noqa: ANN401
+    pan: Any,  # noqa: ANN401
+    tilt: Any,  # noqa: ANN401
+) -> None:
     """Rotated pan/tilt move along only their corresponding source-image axis."""
     y, x = np.indices((60, 90), dtype=np.float32)
     image = np.stack((x, y, np.ones_like(x)), axis=-1)
@@ -207,7 +222,7 @@ def test_pan_and_tilt_follow_original_frame_axes_with_angle_rotation(aspect, pan
 
 @pytest.mark.component
 @pytest.mark.parametrize("tilt", [-1, 1])
-def test_zoomed_original_aspect_rotation_keeps_tilt_active(tilt):
+def test_zoomed_original_aspect_rotation_keeps_tilt_active(tilt: Any) -> None:  # noqa: ANN401
     """Zoom after an angle rotation retains tilt movement in source-frame axes."""
     y, x = np.indices((90, 135), dtype=np.float32)
     image = np.stack((x, y, np.ones_like(x)), axis=-1)

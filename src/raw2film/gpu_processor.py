@@ -5,6 +5,7 @@ import math
 import random
 import struct
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import wgpu
@@ -36,11 +37,11 @@ class GpuTexture:
 
     def __init__(
         self,
-        device,
-        size,
-        format=wgpu.TextureFormat.rgba16float,
-        usage=None,
-    ):
+        device: Any,  # noqa: ANN401
+        size: Any,  # noqa: ANN401
+        format: Any = wgpu.TextureFormat.rgba16float,  # noqa: ANN401
+        usage: Any = None,  # noqa: ANN401
+    ) -> None:
         """Create a texture with the requested size, format, and usage."""
         self.device = device
         self.size = size
@@ -62,7 +63,7 @@ class GpuTexture:
 
         self.view = self.texture.create_view()
 
-    def upload(self, queue, data: np.ndarray):
+    def upload(self, queue: Any, data: np.ndarray) -> None:  # noqa: ANN401
         """Upload RGBA float texture."""
         data = np.ascontiguousarray(data)
         queue.write_texture(
@@ -80,7 +81,7 @@ class GpuTexture:
 class GpuProcessor:
     """The main GPU processing implementation."""
 
-    def __init__(self, cameras, lenses):  # noqa: D107
+    def __init__(self, cameras: Any, lenses: Any) -> None:  # noqa: ANN401, D107
         self.device = get_default_device()
         self.queue = self.device.queue
 
@@ -266,7 +267,13 @@ class GpuProcessor:
 
         self._create_histogram_buffers()
 
-    def load_raw_image_cached(self, src, cam=None, lens=None, half_size: bool = True):
+    def load_raw_image_cached(
+        self,
+        src: Any,  # noqa: ANN401
+        cam: Any = None,  # noqa: ANN401
+        lens: Any = None,  # noqa: ANN401
+        half_size: bool = True,
+    ) -> Any:  # noqa: ANN401
         """Load images and cache previous requests."""
         cache_key = (src, cam, lens, half_size)
         if cache_key not in self._raw_image_cache:
@@ -275,7 +282,13 @@ class GpuProcessor:
                 del self._raw_image_cache[next(iter(self._raw_image_cache))]
         return self._raw_image_cache[cache_key]
 
-    def load_raw_image(self, src, cam=None, lens=None, half_size: bool = True):
+    def load_raw_image(
+        self,
+        src: Any,  # noqa: ANN401
+        cam: Any = None,  # noqa: ANN401
+        lens: Any = None,  # noqa: ANN401
+        half_size: bool = True,
+    ) -> Any:  # noqa: ANN401
         """Load an image and apply lens correction."""
         image = raw_to_linear(src, half_size=half_size)
 
@@ -294,7 +307,7 @@ class GpuProcessor:
         self,
         image: np.ndarray,
         canvas_resolution: tuple[int, int] | None = None,
-    ):
+    ) -> None:
         """Set up textures and load image to GPU."""
         h, w = image.shape[:2]
 
@@ -321,7 +334,7 @@ class GpuProcessor:
 
         self.tex_input.upload(self.queue, image)
 
-    def _ensure_lut_1d(self, lut: np.ndarray, apply_log: bool, adjusted: bool = False):
+    def _ensure_lut_1d(self, lut: np.ndarray, apply_log: bool, adjusted: bool = False) -> None:
         """Set up a density-curve LUT texture and update its parameters."""
         size = lut.shape[1]
         texture_attr = "tex_lut_1d_adjusted" if adjusted else "tex_lut_1d"
@@ -377,7 +390,7 @@ class GpuProcessor:
 
     def _ensure_dye_inhibition_matrix(
         self, matrix: np.ndarray, d_max: np.ndarray, positive_film: bool
-    ):
+    ) -> None:
         """Upload the dye-inhibition matrix and film density limits."""
         matrix_f32 = matrix.astype(np.float32, copy=False)
         d_max_f32 = np.asarray(d_max, dtype=np.float32).reshape(3)
@@ -408,7 +421,7 @@ class GpuProcessor:
         else:
             self.queue.write_buffer(self.buffer_dye_inhibition_matrix, 0, matrix_data)
 
-    def _ensure_lut_2d(self, lut: np.ndarray):
+    def _ensure_lut_2d(self, lut: np.ndarray) -> None:
         """Set up 2D LUT texture."""
         size = lut.shape[0]
         if self.tex_lut_2d is None or size != self.tex_lut_2d.size[0]:
@@ -437,7 +450,7 @@ class GpuProcessor:
             },
         )
 
-    def _ensure_lut_3d(self, lut: np.ndarray):
+    def _ensure_lut_3d(self, lut: np.ndarray) -> None:
         """Set up 3D LUT texture."""
         size = lut.shape[0]
         if self.tex_lut_3d is None or size != self.tex_lut_3d.size[0]:
@@ -470,7 +483,7 @@ class GpuProcessor:
             },
         )
 
-    def _ensure_mtf_kernel(self, kernel: np.ndarray):
+    def _ensure_mtf_kernel(self, kernel: np.ndarray) -> None:
         """Set up MTF-kernel texture."""
         h, w = kernel.shape[:2]
 
@@ -512,7 +525,7 @@ class GpuProcessor:
             self.kernel_size_data.tobytes(),
         )
 
-    def _ensure_grain_kernel(self, kernel: np.ndarray):
+    def _ensure_grain_kernel(self, kernel: np.ndarray) -> None:
         """Set up grain convolution kernel texture."""
         h, w = kernel.shape[:2]
 
@@ -554,7 +567,7 @@ class GpuProcessor:
             self.kernel_size_data.tobytes(),
         )
 
-    def _ensure_halation_kernel(self, kernel: np.ndarray):
+    def _ensure_halation_kernel(self, kernel: np.ndarray) -> None:
         """Set up halation convolution kernel texture."""
         h, w = kernel.shape[:2]
 
@@ -602,7 +615,7 @@ class GpuProcessor:
 
     def _ensure_highlight_burn(
         self, log_H_ref: float, highlight_burn: float, lowres_w: int, lowres_h: int
-    ):
+    ) -> None:
         """Set up highlight burn parameters."""
         self.tex_highlight_burn = self.device.create_texture(
             size=(lowres_w, lowres_h, 1),
@@ -620,7 +633,7 @@ class GpuProcessor:
             usage=wgpu.BufferUsage.UNIFORM,
         )
 
-    def _ensure_grain_lut(self, lut: np.ndarray):
+    def _ensure_grain_lut(self, lut: np.ndarray) -> None:
         """Set up the 1D LUT for the grain intensity."""
         size = lut.shape[1]
         if self.tex_lut_grain is None or size != self.tex_lut_grain.size[0]:
@@ -681,7 +694,7 @@ class GpuProcessor:
             },
         )
 
-    def _create_histogram_buffers(self, mix_table: np.ndarray = MIX_TABLE):
+    def _create_histogram_buffers(self, mix_table: np.ndarray = MIX_TABLE) -> None:
         """Set up buffers needed for histogram."""
         self.tex_hist_out = GpuTexture(self.device, (256, 256), format=wgpu.TextureFormat.rgba8uint)
 
@@ -702,7 +715,7 @@ class GpuProcessor:
             data=flat_table, usage=wgpu.BufferUsage.STORAGE
         )
 
-    def _ensure_histogram_buffers(self):
+    def _ensure_histogram_buffers(self) -> None:
         """Set up histogram parameters."""
         param_data = np.array(
             [256, self.pipeline_resolution[0], self.pipeline_resolution[1], 0],
@@ -718,8 +731,8 @@ class GpuProcessor:
         cam: str | None,
         lens: str | None,
         lens_correction: bool,
-        frame_width: int | float,
-        frame_height: int | float,
+        frame_width: float,
+        frame_height: float,
         rotation: float,
         zoom: float,
         rotate_times: int,
@@ -734,7 +747,7 @@ class GpuProcessor:
         canvas_ratio: float = 1.0,
         pan: float = 0.0,
         tilt: float = 0.0,
-    ):
+    ) -> None:
         """Load the image, perform pre-processing and upload to GPU."""
         new_param_dict = {
             "src": src,
@@ -789,28 +802,28 @@ class GpuProcessor:
 
     def extract_image_data_cpu(
         self,
-        src,
-        cam=None,
-        lens=None,
-        lens_correction=True,
-        frame_width=36,
-        frame_height=24,
-        rotation=0.0,
-        zoom=1.0,
-        rotate_times=0,
-        flip=False,
-        resolution=None,
-        half_size=True,
-        cache=True,
-        chroma_nr=0,
-        max_scale=400.0,
-        canvas_mode="No",
-        canvas_scale=1.0,
-        canvas_ratio=1.0,
-        pan=0.0,
-        tilt=0.0,
-        **kwargs,
-    ):
+        src: Any,  # noqa: ANN401
+        cam: Any = None,  # noqa: ANN401
+        lens: Any = None,  # noqa: ANN401
+        lens_correction: Any = True,  # noqa: ANN401
+        frame_width: Any = 36,  # noqa: ANN401
+        frame_height: Any = 24,  # noqa: ANN401
+        rotation: Any = 0.0,  # noqa: ANN401
+        zoom: Any = 1.0,  # noqa: ANN401
+        rotate_times: Any = 0,  # noqa: ANN401
+        flip: Any = False,  # noqa: ANN401
+        resolution: Any = None,  # noqa: ANN401
+        half_size: Any = True,  # noqa: ANN401
+        cache: Any = True,  # noqa: ANN401
+        chroma_nr: Any = 0,  # noqa: ANN401
+        max_scale: Any = 400.0,  # noqa: ANN401
+        canvas_mode: Any = "No",  # noqa: ANN401
+        canvas_scale: Any = 1.0,  # noqa: ANN401
+        canvas_ratio: Any = 1.0,  # noqa: ANN401
+        pan: Any = 0.0,  # noqa: ANN401
+        tilt: Any = 0.0,  # noqa: ANN401
+        **kwargs: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """PHASE 1: Pure CPU Workload. Modifies NO instance states."""
         if not lens_correction:
             cam, lens = None, None
@@ -859,7 +872,7 @@ class GpuProcessor:
             "pipeline_resolution": (width, height),
         }
 
-    def prepare_gpu_textures(self, cpu_payload):
+    def prepare_gpu_textures(self, cpu_payload: Any) -> None:  # noqa: ANN401
         """PHASE 2: GPU Stateful Allocation & Upload."""
         self.output_resolution = cpu_payload["output_resolution"]
         self.canvas_resolution = cpu_payload["canvas_resolution"]
@@ -872,7 +885,7 @@ class GpuProcessor:
         scale: float,
         sharpening_strength: float,
         sharpening_sigma: float,
-    ):
+    ) -> None:
         """Create MTF-kernel and upload to GPU."""
         new_param_dict = {
             "negative_film": negative_film.name,
@@ -899,7 +912,7 @@ class GpuProcessor:
         halation_blue_factor: float = 0.0,
         halation_intensity: float = 1.0,
         bw: bool = False,
-    ):
+    ) -> None:
         """Create halation kernel and upload it to the GPU."""
         new_param_dict = {
             "scale": scale,
@@ -930,7 +943,7 @@ class GpuProcessor:
 
     def load_highlight_burn(
         self, negative_film: FilmSpectral, highlight_burn: float, burn_scale: float
-    ):
+    ) -> None:
         """Create highlight burn parameters and upload them to the GPU."""
         log_H_ref = negative_film.log_H_ref[1 if len(negative_film.log_H_ref) > 1 else 0]
 
@@ -955,10 +968,10 @@ class GpuProcessor:
     def load_input_lut(
         self,
         negative_film: FilmSpectral,
-        exp_kelvin: float | int,
-        tint: float | int,
-        exp_comp: float | int,
-    ):
+        exp_kelvin: float,
+        tint: float,
+        exp_comp: float,
+    ) -> None:
         """Create the 2D input LUT and upload it to the GPU."""
         new_param_dict = {
             "negative_film": negative_film.name,
@@ -983,7 +996,7 @@ class GpuProcessor:
         grain_size_mm: float = 0.01,
         grain_sigma: float = 0.4,
         bw_grain: bool = False,
-    ):
+    ) -> None:
         """Set up grain parameters and kernel and upload them to the GPU."""
         input_lut = negative_film.get_grain_curve(scale, adx=False, bw_grain=bw_grain)
 
@@ -1011,11 +1024,11 @@ class GpuProcessor:
     def load_density_curve_and_masking(
         self,
         negative_film: FilmSpectral,
-        push_pull: float | int,
+        push_pull: float,
         color_masking: float | None = None,
         dye_inhibition: float | None = None,
         apply_log: bool = True,
-    ):
+    ) -> None:
         """Load both density curves and the matrix used for dye inhibition."""
         new_param_dict = {
             "negative_film": negative_film.name,
@@ -1074,10 +1087,10 @@ class GpuProcessor:
         inversion: bool = False,
         white_balance: bool = False,
         white_clip: bool = False,
-        icc_transform=None,
+        icc_transform: Any = None,  # noqa: ANN401
         color_masking: float | None = None,
         dye_inhibition: float | None = None,
-    ):
+    ) -> None:
         """Create the 3D output LUT."""
         new_param_dict = {
             "negative_film": negative_film.name,
@@ -1140,7 +1153,7 @@ class GpuProcessor:
 
         self.output_param_dict = new_param_dict
 
-    def _bind_lut_2d(self, tex_a, tex_b):
+    def _bind_lut_2d(self, tex_a: Any, tex_b: Any) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_lut_2d.get_bind_group_layout(0),
             entries=[
@@ -1150,7 +1163,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_lut_1d(self, tex_a, tex_b):
+    def _bind_lut_1d(self, tex_a: Any, tex_b: Any) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_lut_1d.get_bind_group_layout(0),
             entries=[
@@ -1189,7 +1202,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_lut_3d(self, tex_a, tex_b):
+    def _bind_lut_3d(self, tex_a: Any, tex_b: Any) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_lut_3d.get_bind_group_layout(0),
             entries=[
@@ -1203,7 +1216,13 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_convolution(self, tex_a, tex_b, buffer, buffer_size):
+    def _bind_convolution(
+        self,
+        tex_a: Any,  # noqa: ANN401
+        tex_b: Any,  # noqa: ANN401
+        buffer: Any,  # noqa: ANN401
+        buffer_size: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_convolution.get_bind_group_layout(0),
             entries=[
@@ -1224,7 +1243,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_noise(self, tex_out, pipeline):
+    def _bind_noise(self, tex_out: Any, pipeline: Any) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=pipeline.get_bind_group_layout(0),
             entries=[
@@ -1240,7 +1259,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_grain(self, tex_a, tex_b, tex_noise):
+    def _bind_grain(self, tex_a: Any, tex_b: Any, tex_noise: Any) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_grain.get_bind_group_layout(0),
             entries=[
@@ -1273,7 +1292,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_histogram_pass1(self, source_tex):
+    def _bind_histogram_pass1(self, source_tex: Any) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_histogram_1.get_bind_group_layout(0),
             entries=[
@@ -1297,7 +1316,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_histogram_pass2(self):
+    def _bind_histogram_pass2(self) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_histogram_2.get_bind_group_layout(0),
             entries=[
@@ -1328,7 +1347,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_histogram_pass3(self):
+    def _bind_histogram_pass3(self) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_histogram_3.get_bind_group_layout(0),
             entries=[
@@ -1360,7 +1379,7 @@ class GpuProcessor:
             ],
         )
 
-    def _bind_scale_histogram(self, target_texture):
+    def _bind_scale_histogram(self, target_texture: Any) -> Any:  # noqa: ANN401
         return self.device.create_bind_group(
             layout=self.pipeline_scale_texture.get_bind_group_layout(0),
             entries=[
@@ -1369,7 +1388,7 @@ class GpuProcessor:
             ],
         )
 
-    def generate_histogram(self, source_tex):
+    def generate_histogram(self, source_tex: Any) -> Any:  # noqa: ANN401
         """Execute the complete multi-pass pipeline chain to draw the histogram."""
         self._ensure_histogram_buffers()
 
@@ -1409,7 +1428,14 @@ class GpuProcessor:
         self.queue.submit([encoder.finish()])
         return self.tex_hist_out
 
-    def _dispatch(self, pipeline, bind_group, size, wg_size=(8, 8), encoder=None):
+    def _dispatch(
+        self,
+        pipeline: Any,  # noqa: ANN401
+        bind_group: Any,  # noqa: ANN401
+        size: Any,  # noqa: ANN401
+        wg_size: Any = (8, 8),  # noqa: ANN401
+        encoder: Any = None,  # noqa: ANN401
+    ) -> None:
         """Dispatch a workgroup and optionally chain command encoding.
 
         Handles arbitrary workgroup sizes and optional multi-pass command encoding.
@@ -1433,7 +1459,7 @@ class GpuProcessor:
         if submit_instantly:
             self.queue.submit([encoder.finish()])
 
-    def read_texture(self, texture):
+    def read_texture(self, texture: Any) -> Any:  # noqa: ANN401
         """Read back a GPU texture as a padded NumPy buffer."""
         width, height, _ = texture.size
         # rgba8unorm uses 4 bytes per pixel (1 byte per channel)
@@ -1482,7 +1508,12 @@ class GpuProcessor:
 
         return rgb_view
 
-    def _dispatch_highlight_burn(self, tex_a, tex_b, encoder=None):
+    def _dispatch_highlight_burn(
+        self,
+        tex_a: Any,  # noqa: ANN401
+        tex_b: Any,  # noqa: ANN401
+        encoder: Any = None,  # noqa: ANN401
+    ) -> None:
         """Dispatch highlight burn in two passes."""
         submit_instantly = False
         if encoder is None:
@@ -1537,7 +1568,7 @@ class GpuProcessor:
         if submit_instantly:
             self.queue.submit([encoder.finish()])
 
-    def _bind_copy_to_dst(self, src_texture, dst_texture):
+    def _bind_copy_to_dst(self, src_texture: Any, dst_texture: Any) -> Any:  # noqa: ANN401
         src_w, src_h, _ = src_texture.size
         dst_w, dst_h, _ = dst_texture.size
 
@@ -1662,8 +1693,8 @@ class GpuProcessor:
         negative_film: FilmSpectral,
         grain_size: float,
         grain_sigma: float,
-        dst_texture=None,
-        histogram_texture=None,
+        dst_texture: Any = None,  # noqa: ANN401
+        histogram_texture: Any = None,  # noqa: ANN401
         lens_correction: bool = True,
         print_film: FilmSpectral | None = None,
         exp_comp: float = 0.0,
@@ -1682,10 +1713,10 @@ class GpuProcessor:
         push_pull: float = 0.0,
         white_balance: bool = False,
         white_clip: bool = False,
-        icc_transform=None,
+        icc_transform: Any = None,  # noqa: ANN401
         resolution: tuple[int, int] | None = None,
-        frame_width: int | float = 36,
-        frame_height: int | float = 24,
+        frame_width: float = 36,
+        frame_height: float = 24,
         rotation: float = 0.0,
         zoom: float = 1.0,
         rotate_times: int = 0,
@@ -1712,8 +1743,8 @@ class GpuProcessor:
         dye_inhibition: float | None = None,
         pan: float = 0.0,
         tilt: float = 0.0,
-        **kwargs,
-    ):
+        **kwargs: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Load and process an image."""
         self.load_image_texture(
             src,
@@ -1772,12 +1803,12 @@ class GpuProcessor:
 
     def process_preloaded(
         self,
-        cpu_payload: dict,
+        cpu_payload: dict[str, Any],
         negative_film: FilmSpectral,
         grain_size: float,
         grain_sigma: float,
-        dst_texture=None,
-        histogram_texture=None,
+        dst_texture: Any = None,  # noqa: ANN401
+        histogram_texture: Any = None,  # noqa: ANN401
         print_film: FilmSpectral | None = None,
         exp_comp: float = 0.0,
         red_light: float = 0.0,
@@ -1795,9 +1826,9 @@ class GpuProcessor:
         push_pull: float = 0.0,
         white_balance: bool = False,
         white_clip: bool = False,
-        icc_transform=None,
-        frame_width: int | float = 36,
-        frame_height: int | float = 24,
+        icc_transform: Any = None,  # noqa: ANN401
+        frame_width: float = 36,
+        frame_height: float = 24,
         halation_intensity: float = 1.0,
         halation: bool = True,
         halation_size: float = 1.0,
@@ -1810,8 +1841,8 @@ class GpuProcessor:
         burn_scale: float = 50.0,
         color_masking: float | None = None,
         dye_inhibition: float | None = None,
-        **_,
-    ):
+        **_: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Process an image using pre-loaded CPU data."""
         self.prepare_gpu_textures(cpu_payload)
 
@@ -1829,44 +1860,44 @@ class GpuProcessor:
 
     def _execute_gpu_pipeline(
         self,
-        negative_film,
-        grain_size,
-        grain_sigma,
-        dst_texture,
-        histogram_texture,
-        print_film,
-        exp_comp,
-        red_light,
-        green_light,
-        blue_light,
-        projector_kelvin,
-        shadow_comp,
-        sat_adjust,
-        gamma_func,
-        exp_kelvin,
-        tint,
-        inversion_gamma,
-        idealized_curve,
-        inversion,
-        push_pull,
-        white_balance,
-        white_clip,
-        icc_transform,
-        frame_width,
-        frame_height,
-        halation_intensity,
-        halation,
-        halation_size,
-        halation_green_factor,
-        sharpness,
-        sharpening_strength,
-        sharpening_sigma,
-        grain,
-        highlight_burn,
-        burn_scale,
-        color_masking,
-        dye_inhibition,
-    ):
+        negative_film: Any,  # noqa: ANN401
+        grain_size: Any,  # noqa: ANN401
+        grain_sigma: Any,  # noqa: ANN401
+        dst_texture: Any,  # noqa: ANN401
+        histogram_texture: Any,  # noqa: ANN401
+        print_film: Any,  # noqa: ANN401
+        exp_comp: Any,  # noqa: ANN401
+        red_light: Any,  # noqa: ANN401
+        green_light: Any,  # noqa: ANN401
+        blue_light: Any,  # noqa: ANN401
+        projector_kelvin: Any,  # noqa: ANN401
+        shadow_comp: Any,  # noqa: ANN401
+        sat_adjust: Any,  # noqa: ANN401
+        gamma_func: Any,  # noqa: ANN401
+        exp_kelvin: Any,  # noqa: ANN401
+        tint: Any,  # noqa: ANN401
+        inversion_gamma: Any,  # noqa: ANN401
+        idealized_curve: Any,  # noqa: ANN401
+        inversion: Any,  # noqa: ANN401
+        push_pull: Any,  # noqa: ANN401
+        white_balance: Any,  # noqa: ANN401
+        white_clip: Any,  # noqa: ANN401
+        icc_transform: Any,  # noqa: ANN401
+        frame_width: Any,  # noqa: ANN401
+        frame_height: Any,  # noqa: ANN401
+        halation_intensity: Any,  # noqa: ANN401
+        halation: Any,  # noqa: ANN401
+        halation_size: Any,  # noqa: ANN401
+        halation_green_factor: Any,  # noqa: ANN401
+        sharpness: Any,  # noqa: ANN401
+        sharpening_strength: Any,  # noqa: ANN401
+        sharpening_sigma: Any,  # noqa: ANN401
+        grain: Any,  # noqa: ANN401
+        highlight_burn: Any,  # noqa: ANN401
+        burn_scale: Any,  # noqa: ANN401
+        color_masking: Any,  # noqa: ANN401
+        dye_inhibition: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Execute the shared WebGPU rendering pipeline passes."""
         self.load_input_lut(negative_film, exp_kelvin, tint, exp_comp)
         self.load_density_curve_and_masking(

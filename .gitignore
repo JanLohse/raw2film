@@ -190,4 +190,3 @@ uv.lock
 __pycache__
 20*
 .idea
-*.json

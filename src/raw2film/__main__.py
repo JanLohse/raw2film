@@ -14,7 +14,7 @@ from raw2film import R2F_BASE_DIR, __version__
 os.environ["NUMBA_THREADING_LAYER"] = "workqueue"
 
 
-def run(exit_immediately: bool = False):
+def run(exit_immediately: bool = False) -> None:
     """Launch the application and optionally exit immediately."""
     if sys.platform == "win32":
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("jan_lohse.raw2film")

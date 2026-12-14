@@ -1,5 +1,7 @@
 """Build the main window controls."""
 
+from typing import Any
+
 import lensfunpy
 import numpy as np
 from PySide6.QtCore import (
@@ -31,14 +33,14 @@ class PanelSetupMixin:
 
     def _create_controls(
         self,
-        filmstock_info,
-        basic_settings_group,
-        profile_settings_group,
-        film_effects_group,
-        image_correction_group,
-        advanced_printing_group,
-        canvas_group,
-    ):
+        filmstock_info: Any,  # noqa: ANN401
+        basic_settings_group: Any,  # noqa: ANN401
+        profile_settings_group: Any,  # noqa: ANN401
+        film_effects_group: Any,  # noqa: ANN401
+        image_correction_group: Any,  # noqa: ANN401
+        advanced_printing_group: Any,  # noqa: ANN401
+        canvas_group: Any,  # noqa: ANN401
+    ) -> None:
         self.profile_selector = WideComboBox(parent=self)
         """Select the profile specifying film and format parameters.
         (1-9: select profile)"""
