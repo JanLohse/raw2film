@@ -1,7 +1,8 @@
 """The main processing pipeline for RAW images."""
 
+import math
 from functools import cache
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import rawpy
@@ -28,7 +29,7 @@ CANVAS_MODES = Literal[
 """Available canvas modes."""
 
 
-def raw_to_linear(src, half_size=True):
+def raw_to_linear(src: Any, half_size: Any = True) -> Any:  # noqa: ANN401
     """Load linear raw data using rawpy."""
     # convert raw file to linear data
     with rawpy.imread(src) as raw:
@@ -53,24 +54,56 @@ def raw_to_linear(src, half_size=True):
 
 def crop_rotate_zoom(
     image: np.ndarray,
-    frame_width: int | float = 36,
-    frame_height: int | float = 24,
+    frame_width: float = 36,
+    frame_height: float = 24,
     rotation: float = 0.0,
     zoom: float = 1.0,
     rotate_times: int = 0,
     flip: bool = False,
-):
-    """Apply cropping, rotation, and a zoom to an image."""
-    image = effects.crop_image(image, 1, aspect=frame_width / frame_height, flip=flip)
+    pan: float = 0.0,
+    tilt: float = 0.0,
+) -> Any:  # noqa: ANN401
+    """Crop and position the requested frame before applying right-angle rotation."""
+    aspect = frame_width / frame_height
+    source_is_portrait = image.shape[0] > image.shape[1]
+    if source_is_portrait != flip:
+        aspect = 1 / aspect
+
+    crop_pan, crop_tilt = pan, tilt
+    crop_zoom = zoom
     if rotation:
-        image = effects.rotate(image, rotation)
-    image = effects.crop_image(image, zoom, aspect=frame_width / frame_height)
-    image = np.rot90(image, k=rotate_times)
+        quarter_turns = round(rotation / 90)
+        is_quarter_turn = math.isclose(rotation, quarter_turns * 90, abs_tol=1e-8)
+        image = effects.rotate(
+            image,
+            rotation,
+            aspect=aspect,
+            pan=pan,
+            tilt=tilt,
+            zoom=zoom if not is_quarter_turn else 1.0,
+        )
+        if is_quarter_turn:
+            angle = math.radians(rotation)
+            crop_pan = math.cos(angle) * pan - math.sin(angle) * tilt
+            crop_tilt = math.sin(angle) * pan + math.cos(angle) * tilt
+        else:
+            crop_pan = crop_tilt = 0
+            crop_zoom = 1.0
+
+    image = effects.crop_image(
+        image,
+        crop_zoom,
+        aspect=aspect,
+        pan=crop_pan,
+        tilt=crop_tilt,
+    )
+    if rotate_times:
+        image = np.rot90(image, k=rotate_times)
 
     return image
 
 
 @cache
-def create_lut_cached(*args, **kwargs):
+def create_lut_cached(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
     """Cache LUTs for specific settings."""
     return create_lut(*args, **kwargs)

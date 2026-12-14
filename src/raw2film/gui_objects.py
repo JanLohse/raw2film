@@ -5,6 +5,7 @@ import logging
 import queue
 import threading
 import time
+from typing import Any
 
 from PySide6.QtCore import (
     QAbstractAnimation,
@@ -48,16 +49,16 @@ class CpuWorker(QObject):
     progress = Signal(str, int)
     finished = Signal()
 
-    def __init__(self):  # noqa: D107
+    def __init__(self) -> None:  # noqa: D107  # noqa: ANN401
         super().__init__()
         self._is_canceled = False
 
     @Slot()
-    def cancel(self):
+    def cancel(self) -> None:
         """Cancel pending CPU worker tasks."""
         self._is_canceled = True
 
-    def run_tasks(self, func_execute_cpu, tasks, **kwargs):
+    def run_tasks(self, func_execute_cpu: Any, tasks: Any, **kwargs: Any) -> None:  # noqa: ANN401
         """Run CPU tasks sequentially and emit progress updates."""
         self._is_canceled = False
         total = len(tasks)
@@ -81,20 +82,26 @@ class GpuWorker(QObject):
     progress = Signal(str, int)
     finished = Signal()
 
-    def __init__(self):  # noqa: D107
+    def __init__(self) -> None:  # noqa: D107  # noqa: ANN401
         super().__init__()
         self._is_canceled = False
         self.payload_queue = None
 
     @Slot()
-    def cancel(self):
+    def cancel(self) -> None:
         """Cancel pending GPU worker tasks and stop the producer."""
         self._is_canceled = True
         if self.payload_queue is not None:
             with contextlib.suppress(queue.Full):
                 self.payload_queue.put((None, None, None), block=False)
 
-    def run_tasks(self, func_prepare_cpu, func_execute_gpu, tasks, **kwargs):
+    def run_tasks(
+        self,
+        func_prepare_cpu: Any,  # noqa: ANN401
+        func_execute_gpu: Any,  # noqa: ANN401
+        tasks: Any,  # noqa: ANN401
+        **kwargs: Any,  # noqa: ANN401
+    ) -> None:
         """Process tasks with a CPU producer and GPU consumer pipeline."""
         self._is_canceled = False
         total = len(tasks)
@@ -102,7 +109,7 @@ class GpuWorker(QObject):
         start = time.time()
 
         # Background Producer (CPU raw decoding)
-        def cpu_producer():
+        def cpu_producer() -> None:
             for idx, task in enumerate(tasks, 1):
                 if self._is_canceled:
                     break
@@ -152,7 +159,7 @@ class AutoShortcutsDialog(QDialog):
     The dialog collects actions and shortcuts from both QActions and QShortcuts.
     """
 
-    def __init__(self, shortcuts_data, parent=None):  # noqa: D107
+    def __init__(self, shortcuts_data: Any, parent: Any = None) -> None:  # noqa: ANN401, D107
         super().__init__(parent)
         self.setWindowTitle("Keyboard Shortcuts")
         self.setMinimumSize(400, 350)
@@ -186,7 +193,7 @@ RIGHT_ARROW_ICON = QIcon(f"{BASE_DIR}/resources/right_arrow.svg")
 class SidebarGroup(QWidget):
     """A group wrapper for a sidebar that is collapsible."""
 
-    def __init__(self, title="", parent=None):  # noqa: D107
+    def __init__(self, title: Any = "", parent: Any = None) -> None:  # noqa: ANN401, D107
         super().__init__(parent)
 
         self.toggle_button = AnimatedToolButton(parent=self)
@@ -220,7 +227,7 @@ class SidebarGroup(QWidget):
         self.toggle_animation.addAnimation(QPropertyAnimation(self, b"maximumHeight"))
         self.toggle_animation.addAnimation(QPropertyAnimation(self.content_area, b"maximumHeight"))
 
-    def setChecked(self):
+    def setChecked(self) -> None:
         """Expand the sidebar group."""
         self.toggle_button.setChecked(True)
         self.toggle_button.setIcon(DOWN_ARROW_ICON)
@@ -231,7 +238,7 @@ class SidebarGroup(QWidget):
         self.content_area.setMaximumHeight(content_height)
 
     @Slot()
-    def on_pressed(self):
+    def on_pressed(self) -> None:
         """Toggle the sidebar group open or collapsed."""
         checked = self.toggle_button.isChecked()
         self.toggle_button.setIcon(RIGHT_ARROW_ICON if checked else DOWN_ARROW_ICON)
@@ -242,7 +249,14 @@ class SidebarGroup(QWidget):
         )
         self.toggle_animation.start()
 
-    def add_option(self, widget, name=None, default=None, setter=None, tool_tip=None):
+    def add_option(
+        self,
+        widget: Any,  # noqa: ANN401
+        name: Any = None,  # noqa: ANN401
+        default: Any = None,  # noqa: ANN401
+        setter: Any = None,  # noqa: ANN401
+        tool_tip: Any = None,  # noqa: ANN401
+    ) -> None:
         """Add an option widget and optional label behavior to the sidebar."""
         self.content_counter += 1
         label = QLabel(
@@ -258,7 +272,7 @@ class SidebarGroup(QWidget):
             label.setToolTip(tool_tip)
         self.update_animation()
 
-    def update_animation(self):
+    def update_animation(self) -> None:
         """Configure the collapse and expand animations."""
         collapsed_height = self.sizeHint().height() - self.content_area.maximumHeight()
         content_height = self.content_layout.sizeHint().height()
@@ -281,7 +295,7 @@ class SidebarGroup(QWidget):
 class ImageInfoWidget(QWidget):
     """A widget showing image metadata details."""
 
-    def __init__(self, parent=None):  # noqa: D107
+    def __init__(self, parent: Any = None) -> None:  # noqa: ANN401, D107
         super().__init__(parent)
         self.layout = QGridLayout(self)
         self.layout.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -325,7 +339,7 @@ class ImageInfoWidget(QWidget):
             self.labels[key] = val_label
 
     @Slot(dict, str, str)
-    def update_info(self, metadata, cam_str, lens_str):
+    def update_info(self, metadata: Any, cam_str: Any, lens_str: Any) -> None:  # noqa: ANN401
         """Populate metadata labels for the selected image."""
         if not metadata:
             for lbl in self.labels.values():

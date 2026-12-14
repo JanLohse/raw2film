@@ -1,5 +1,7 @@
 """Build the main window controls."""
 
+from typing import Any
+
 import lensfunpy
 import numpy as np
 from PySide6.QtCore import (
@@ -31,20 +33,20 @@ class PanelSetupMixin:
 
     def _create_controls(
         self,
-        filmstock_info,
-        basic_settings_group,
-        profile_settings_group,
-        film_effects_group,
-        image_correction_group,
-        advanced_printing_group,
-        canvas_group,
-    ):
+        filmstock_info: Any,  # noqa: ANN401
+        basic_settings_group: Any,  # noqa: ANN401
+        profile_settings_group: Any,  # noqa: ANN401
+        film_effects_group: Any,  # noqa: ANN401
+        image_correction_group: Any,  # noqa: ANN401
+        advanced_printing_group: Any,  # noqa: ANN401
+        canvas_group: Any,  # noqa: ANN401
+    ) -> None:
         self.profile_selector = WideComboBox(parent=self)
         """Select the profile specifying film and format parameters.
         (1-9: select profile)"""
 
         self.profile_selector.addItem("Default")
-        self.add_profile = AnimatedButton(parent=self)
+        self.add_profile = AnimatedButton("", parent=self)
         self.add_profile.setObjectName("plus")
         self.add_profile.setFixedWidth(25)
         profile_widget = QWidget()
@@ -281,12 +283,12 @@ class PanelSetupMixin:
         )
 
         self.wb_modes = {
-            "Default": 6000,
-            "Daylight": 5500,
-            "Cloudy": 6500,
-            "Shade": 7500,
-            "Tungsten": 2800,
-            "Fluorescent": 3800,
+            "Default": (6000, 0.0),
+            "Daylight": (5500, 0.0),
+            "Cloudy": (6500, 0.0),
+            "Shade": (7500, 0.0),
+            "Tungsten": (2800, 0.0),
+            "Fluorescent": (3800, 0.0),
             "Custom": None,
         }
         self.wb_mode = WideComboBox(self)
@@ -367,11 +369,11 @@ class PanelSetupMixin:
 
         self.rotate = QWidget()
         rotate_layout = QHBoxLayout()
-        self.rotate_left = AnimatedButton(parent=self)
+        self.rotate_left = AnimatedButton("", parent=self)
         self.rotate_left.setObjectName("left")
-        self.rotate_right = AnimatedButton(parent=self)
+        self.rotate_right = AnimatedButton("", parent=self)
         self.rotate_right.setObjectName("right")
-        self.flip_button = AnimatedButton(parent=self)
+        self.flip_button = AnimatedButton("", parent=self)
         """Switch between horizontal and vertical orientation."""
         self.flip_button.setObjectName("flip")
         for btn in (self.rotate_left, self.rotate_right, self.flip_button):
@@ -408,6 +410,26 @@ class PanelSetupMixin:
             self.dflt_img_params["zoom"],
             self.zoom.setValue,
             tool_tip="Crop into the image.\n(Ctrl+Plus: zoom in)\n(Ctrl+Minus: zoom out)",
+        )
+
+        self.tilt = Slider(continuous=False)
+        self.tilt.setMinMaxTicks(-1, 1, 1, 100, default=self.dflt_img_params["tilt"])
+        basic_settings_group.add_option(
+            self.tilt,
+            "Tilt",
+            self.dflt_img_params["tilt"],
+            self.tilt.setValue,
+            tool_tip="Move the crop vertically without revealing areas outside the image.",
+        )
+
+        self.pan = Slider(continuous=False)
+        self.pan.setMinMaxTicks(-1, 1, 1, 100, default=self.dflt_img_params["pan"])
+        basic_settings_group.add_option(
+            self.pan,
+            "Pan",
+            self.dflt_img_params["pan"],
+            self.pan.setValue,
+            tool_tip="Move the crop horizontally without revealing areas outside the image.",
         )
 
         self.format_selector = WideComboBox(self)

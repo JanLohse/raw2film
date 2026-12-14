@@ -1,6 +1,7 @@
 """The main GUI implementation."""
 
 import time
+from typing import Any
 
 import exiftool
 import numpy as np
@@ -67,7 +68,7 @@ class MainWindow(
 
     """The UI has updated."""
 
-    def __init__(self, filmstocks):  # noqa: D107
+    def __init__(self, filmstocks: Any) -> None:  # noqa: ANN401, D107
         super().__init__()
 
         self.flip = False
@@ -181,6 +182,8 @@ class MainWindow(
             "zoom": 1,
             "rotate_times": 0,
             "rotation": 0,
+            "pan": 0,
+            "tilt": 0,
             "exp_kelvin": 6000,
             "profile": "Default",
             "canvas_mode": "No",
@@ -212,12 +215,12 @@ class MainWindow(
 
         self.waiting = False
         self.running = False
+        self._pending_image_load = None
 
         self.threadpool = QThreadPool()
 
         self.corrected_image = None
         self.rotate_times = 0
-        self.flip_image = False
         self.active = True  # prevent from running update_preview by setting inactive
         self.loading = False  # prevent from storing settings while setting widget values
         self.display_icc_path = None
@@ -245,14 +248,14 @@ class MainWindow(
 
         QTimer.singleShot(0, self.setup_exiftool)
 
-    def eventFilter(self, watched, event):
+    def eventFilter(self, watched: Any, event: Any) -> Any:  # noqa: ANN401
         """Handle Qt events forwarded to this window."""
         if watched == self.image and event.type() == QEvent.Type.Resize:
             self.parameter_changed()
 
         return super().eventFilter(watched, event)
 
-    def create_context(self):
+    def create_context(self) -> None:
         """Replace the render contexts after switching between GPU and bitmap mode."""
         target_mode = "wgpu" if self.gpu_processing.isChecked() else "bitmap"
         if self.context_mode == target_mode:
@@ -328,7 +331,7 @@ class MainWindow(
         else:
             self.image_stack.setCurrentIndex(0)
 
-    def setup_exiftool(self):
+    def setup_exiftool(self) -> None:
         """Initialize ExifTool and show an error when it is unavailable."""
         try:
             self.et = exiftool.ExifToolHelper()
@@ -343,7 +346,7 @@ class MainWindow(
             if msg.exec() == QMessageBox.StandardButton.Close:
                 QApplication.quit()
 
-    def show_about(self):
+    def show_about(self) -> None:
         """Open the application about dialog."""
         app_links = {
             "GitHub Page": "https://github.com/JanLohse/raw2film",
@@ -362,7 +365,7 @@ class MainWindow(
         )
         about_box.exec()
 
-    def show_shortcuts_dialog(self):
+    def show_shortcuts_dialog(self) -> None:
         """Show the shortcut dialog."""
         shortcuts_map = {}
 
@@ -386,23 +389,23 @@ class MainWindow(
         dialog = AutoShortcutsDialog(shortcuts_map, self)
         dialog.exec()
 
-    def closeEvent(self, event):
+    def closeEvent(self, event: Any) -> None:  # noqa: ANN401
         """Save settings and terminate ExifTool before closing."""
         self.quick_save()
         if self.et is not None:
             self.et.terminate()
         super().closeEvent(event)
 
-    def show_empty_placeholder(self):
+    def show_empty_placeholder(self) -> None:
         """Switch the preview stack to the empty placeholder."""
         self.image_stack.setCurrentWidget(self.empty_placeholder)
 
-    def resizeEvent(self, event):  # noqa: D102
+    def resizeEvent(self, event: Any) -> None:  # noqa: ANN401, D102
         super().resizeEvent(event)
         if hasattr(self, "top_splitter"):
             self._update_splitter_sizes()
 
-    def _update_splitter_sizes(self):
+    def _update_splitter_sizes(self) -> None:
         total_width = self.top_splitter.width()
         if total_width <= 0:
             return
@@ -423,7 +426,7 @@ class MainWindow(
         else:
             self.top_splitter.setSizes([0, image_width, sidebar_width])
 
-    def toggle_image_info(self, checked):
+    def toggle_image_info(self, checked: Any) -> None:  # noqa: ANN401
         """Show or hide the image information sidebar."""
         self.info_container.setVisible(checked)
         self.settings.setValue("image_info_visible", "1" if checked else "0")

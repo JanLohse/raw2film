@@ -25,7 +25,7 @@ dependencies = [
     "pyside6>=6.12.1",
     "rawpy>=0.28.0",
     "scipy>=1.17.1",
-    "spectral-film-lut~=0.19.4",
+    "spectral-film-lut~=0.20.0",
     "wgpu>=0.33.0",
 ]
 
@@ -36,6 +36,7 @@ dev = [
     "pyinstaller>=6.22.3",
     "pytest>=8.4.0",
     "ruff>=0.16.8",
+    "ty>=1.4.0",
     "zensical>=0.0.63",
 ]
 install = [
@@ -75,6 +76,8 @@ select = [
     "T20",
     "PT",
     "D",
+    "ANN",
+    "PYI",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -95,3 +98,22 @@ name = "testpypi"
 url = "https://test.pypi.org/simple/"
 publish-url = "https://test.pypi.org/legacy/"
 explicit = true
+
+[tool.ty.src]
+exclude = ["tests/**"]
+
+[tool.ty.rules]
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-return = "error"
+# TEMPORARY:
+missing-attribute = "ignore"
+no-matching-overload = "ignore"
+missing-union-attribute = "warn"
+invalid-argument-type = "warn"
+not-subscriptable = "warn"
+not-iterable = "warn"
+invalid-assignment = "warn"
+unknown-argument = "warn"
+incompatible-method-override = "warn"

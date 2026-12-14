@@ -5,6 +5,7 @@ import os
 import shutil
 import time
 from functools import partial
+from typing import Any
 
 from PIL import Image
 from PySide6.QtCore import (
@@ -45,14 +46,14 @@ class ExportMixin:
 
     def _export_processed_image(
         self,
-        image,
-        task: tuple,
-        metadata: dict,
-        processing_args: dict,
+        image: Any,  # noqa: ANN401
+        task: tuple[str, str],
+        metadata: dict[str, Any],
+        processing_args: dict[str, Any],
         start_time: float,
         current_idx: int | None = None,
         total_count: int | None = None,
-        **kwargs,
+        **kwargs: Any,  # noqa: ANN401
     ) -> str:
         """Centralize file system saving and metadata restoration."""
         src, filename = task
@@ -111,7 +112,7 @@ class ExportMixin:
             return f"exported {out_filename} ({current_idx}/{total_count})"
         return f"exported {out_filename}"
 
-    def save_image(self, src: str, filename: str, **kwargs):
+    def save_image(self, src: str, filename: str, **kwargs: Any) -> Any:  # noqa: ANN401
         """Process and export one image to a JPEG file."""
         start = time.time()
         # Fallback to widget check if direct thread state snapshot isn't passed
@@ -131,7 +132,7 @@ class ExportMixin:
             image, (src, filename), metadata, processing_args, start, **kwargs
         )
 
-    def save_image_dialog(self):
+    def save_image_dialog(self) -> None:
         """Prompt for an output name and export the selected image."""
         src = self.image_bar.current_image()
         if src is None:
@@ -141,7 +142,12 @@ class ExportMixin:
         if ok:
             self.start_worker(self.save_image, src=src, filename=filename, semaphore=False)
 
-    def save_multiple_process(self, folder, filenames, **kwargs):
+    def save_multiple_process(
+        self,
+        folder: Any,  # noqa: ANN401
+        filenames: Any,  # noqa: ANN401
+        **kwargs: Any,  # noqa: ANN401
+    ) -> None:
         """Configure and run a batch image export."""
         self.active = False
         tasks = [(f, folder + "/" + f.split("/")[-1].split(".")[0]) for f in filenames]
@@ -193,7 +199,13 @@ class ExportMixin:
 
         self.thread.start()
 
-    def execute_cpu_single_step(self, task: tuple, current_idx: int, total_count: int, **kwargs):
+    def execute_cpu_single_step(
+        self,
+        task: tuple[str, str],
+        current_idx: int,
+        total_count: int,
+        **kwargs: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Export one image using the CPU processing pipeline."""
         start = time.time()
         src, _filename = task
@@ -216,7 +228,7 @@ class ExportMixin:
             **kwargs,
         )
 
-    def prepare_cpu_stage(self, src: str, **kwargs):
+    def prepare_cpu_stage(self, src: str, **kwargs: Any) -> Any:  # noqa: ANN401
         """Prepare CPU-side data for a GPU batch export."""
         auto_lens_correct = kwargs.get("_auto_lens_correct_state", False)
 
@@ -235,12 +247,12 @@ class ExportMixin:
 
     def save_image_from_preloaded(
         self,
-        task: tuple,
-        pipeline_payload: dict,
+        task: tuple[str, str],
+        pipeline_payload: dict[str, Any],
         current_idx: int | None = None,
         total_count: int | None = None,
-        **kwargs,
-    ):
+        **kwargs: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Export an image using preloaded GPU pipeline data."""
         start = time.time()
 
@@ -262,19 +274,19 @@ class ExportMixin:
             **kwargs,
         )
 
-    def update_progress(self, message, value):
+    def update_progress(self, message: Any, value: Any) -> None:  # noqa: ANN401
         """Update the batch export progress dialog."""
         self.progress_dialog.setLabelText(message)
         self.progress_dialog.setValue(value)
 
-    def tasks_finished(self):
+    def tasks_finished(self) -> None:
         """Restore UI state after all batch tasks finish."""
         self.active = True
         self.progress_dialog.close()
         if self.image_bar.current_image() is not None:
             self.load_image(self.image_bar.current_image())
 
-    def save_image_setting_dialog(self):
+    def save_image_setting_dialog(self) -> Any:  # noqa: ANN401
         """Prompt for batch export settings."""
         dialog = QDialog(self)
         dialog.setWindowTitle("Export settings")
@@ -341,7 +353,7 @@ class ExportMixin:
         else:
             return False, {}
 
-    def save_all_images(self):
+    def save_all_images(self) -> None:
         """Prompt for an export folder and export every loaded image."""
         if not self.image_bar.get_all():
             return
@@ -354,7 +366,7 @@ class ExportMixin:
                     folder=folder, filenames=self.image_bar.get_all(), **kwargs
                 )
 
-    def save_selected_images(self):
+    def save_selected_images(self) -> None:
         """Prompt for an export folder and export every highlighted image."""
         if not self.image_bar.get_highlighted():
             return

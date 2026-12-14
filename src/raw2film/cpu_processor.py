@@ -1,5 +1,7 @@
 """The main CPU processing implementation."""
 
+from typing import Any
+
 import numpy as np
 from PIL import Image, ImageCms
 from spectral_film_lut.config import DEFAULT_DTYPE
@@ -22,7 +24,7 @@ from raw2film.utils import (
 class CpuProcessor:
     """The main CPU processing implementation."""
 
-    def __init__(self, cameras, lenses):  # noqa: D107
+    def __init__(self, cameras: Any, lenses: Any) -> None:  # noqa: ANN401, D107
         self.device = get_default_device()
         self.queue = self.device.queue
 
@@ -52,7 +54,13 @@ class CpuProcessor:
         self.lenses = lenses
         self._raw_image_cache = {}
 
-    def load_raw_image_cached(self, src, cam=None, lens=None, half_size: bool = True):
+    def load_raw_image_cached(
+        self,
+        src: Any,  # noqa: ANN401
+        cam: Any = None,  # noqa: ANN401
+        lens: Any = None,  # noqa: ANN401
+        half_size: bool = True,
+    ) -> Any:  # noqa: ANN401
         """Load images and cache previous requests."""
         cache_key = (src, cam, lens, half_size)
         if cache_key not in self._raw_image_cache:
@@ -61,7 +69,13 @@ class CpuProcessor:
                 del self._raw_image_cache[next(iter(self._raw_image_cache))]
         return self._raw_image_cache[cache_key]
 
-    def load_raw_image(self, src, cam=None, lens=None, half_size: bool = True):
+    def load_raw_image(
+        self,
+        src: Any,  # noqa: ANN401
+        cam: Any = None,  # noqa: ANN401
+        lens: Any = None,  # noqa: ANN401
+        half_size: bool = True,
+    ) -> Any:  # noqa: ANN401
         """Load an image and apply lens correction."""
         image = raw_to_linear(src, half_size=half_size)
 
@@ -81,17 +95,19 @@ class CpuProcessor:
         cam: str | None,
         lens: str | None,
         lens_correction: bool,
-        frame_width: int | float,
-        frame_height: int | float,
+        frame_width: float,
+        frame_height: float,
         rotation: float,
         zoom: float,
         rotate_times: int,
         flip: bool,
-        resolution: tuple[int, int] | None = None,
+        resolution: tuple[int, int] | list[int] | None = None,
         half_size: bool = True,
         cache: bool = True,
         chroma_nr: int = 0,
         max_scale: float | None = None,
+        pan: float = 0.0,
+        tilt: float = 0.0,
     ) -> tuple[int, int] | None:
         """Process image parameters and upload the result to a CPU texture."""
         new_param_dict = {
@@ -105,6 +121,8 @@ class CpuProcessor:
             "zoom": zoom,
             "rotate_times": rotate_times,
             "flip": flip,
+            "pan": pan,
+            "tilt": tilt,
             "resolution": resolution,
             "half_size": half_size,
             "chroma_nr": chroma_nr,
@@ -122,7 +140,7 @@ class CpuProcessor:
             image = self.load_raw_image(src, cam, lens, half_size)
 
         image = crop_rotate_zoom(
-            image, frame_width, frame_height, rotation, zoom, rotate_times, flip
+            image, frame_width, frame_height, rotation, zoom, rotate_times, flip, pan, tilt
         )
 
         if chroma_nr:
@@ -131,7 +149,9 @@ class CpuProcessor:
         if resolution is None and max_scale is not None:
             resolution = image.shape[:2]
 
-        orig_resolution = resolution[:]
+        orig_resolution = (
+            (int(resolution[0]), int(resolution[1])) if resolution is not None else None
+        )
 
         if resolution is not None:
             scale = max(resolution) / max(frame_width, frame_height)
@@ -151,10 +171,10 @@ class CpuProcessor:
     def load_input_lut(
         self,
         negative_film: FilmSpectral,
-        exp_kelvin: float | int,
-        tint: float | int,
-        exp_comp: float | int,
-    ):
+        exp_kelvin: float,
+        tint: float,
+        exp_comp: float,
+    ) -> None:
         """Create the 2D input LUT."""
         new_param_dict = {
             "negative_film": negative_film.name,
@@ -175,10 +195,10 @@ class CpuProcessor:
     def load_density_curve_and_masking(
         self,
         negative_film: FilmSpectral,
-        push_pull: float | int,
+        push_pull: float,
         color_masking: float | None = None,
         dye_inhibition: float | None = None,
-    ):
+    ) -> None:
         """Create the 1D LUT for the film density curve."""
         new_param_dict = {
             "negative_film": negative_film.name,
@@ -232,10 +252,10 @@ class CpuProcessor:
         inversion: bool = False,
         white_balance: bool = False,
         white_clip: bool = False,
-        icc_transform=None,
+        icc_transform: Any = None,  # noqa: ANN401
         color_masking: float | None = None,
         dye_inhibition: float | None = None,
-    ):
+    ) -> None:
         """Create the output 3D LUT."""
         new_param_dict = {
             "negative_film": negative_film.name,
@@ -322,10 +342,10 @@ class CpuProcessor:
         push_pull: float = 0.0,
         white_balance: bool = False,
         white_clip: bool = False,
-        icc_transform=None,
+        icc_transform: Any = None,  # noqa: ANN401
         resolution: tuple[int, int] | None = None,
-        frame_width: int | float = 36,
-        frame_height: int | float = 24,
+        frame_width: float = 36,
+        frame_height: float = 24,
         rotation: float = 0.0,
         zoom: float = 1.0,
         rotate_times: int = 0,
@@ -352,8 +372,10 @@ class CpuProcessor:
         dye_inhibition: float | None = None,
         max_scale: float | None = 400.0,
         grain_intensity: float = 1.0,
-        **_,
-    ):
+        pan: float = 0.0,
+        tilt: float = 0.0,
+        **_: Any,  # noqa: ANN401
+    ) -> Any:  # noqa: ANN401
         """Load and process an image."""
         # Update textures
         resolution = self.load_image_texture(
@@ -372,6 +394,8 @@ class CpuProcessor:
             cache,
             chroma_nr,
             max_scale,
+            pan,
+            tilt,
         )
         self.load_input_lut(negative_film, exp_kelvin, tint, exp_comp)
         self.load_density_curve_and_masking(negative_film, push_pull, color_masking, dye_inhibition)

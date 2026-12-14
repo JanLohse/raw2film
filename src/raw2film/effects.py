@@ -3,6 +3,7 @@
 import math
 from collections.abc import Callable
 from functools import lru_cache
+from typing import Any
 
 import cv2 as cv
 import lensfunpy
@@ -18,7 +19,10 @@ from raw2film.raw_conversion import CANVAS_MODES
 
 
 def lens_correction(
-    rgb: np.ndarray, metadata: dict, cam: str | None, lens: str | None
+    rgb: np.ndarray,
+    metadata: dict[str, Any],
+    cam: str | None,
+    lens: str | None,
 ) -> np.ndarray:
     """Apply lens correction using lensfunpy."""
     # noinspection PyUnresolvedReferences
@@ -41,80 +45,156 @@ def lens_correction(
     return rgb
 
 
-def rotate(rgb: np.ndarray, degrees: float) -> np.ndarray:
-    """Rotate an image by a specified angle in degrees."""
+def rotate(
+    rgb: np.ndarray,
+    degrees: float,
+    aspect: float | None = None,
+    pan: float = 0.0,
+    tilt: float = 0.0,
+    zoom: float = 1.0,
+) -> np.ndarray:
+    """Rotate an image, keeping its full content without black corner padding."""
     if degrees:
+        quarter_turns = round(degrees / 90)
+        if math.isclose(degrees, quarter_turns * 90, abs_tol=1e-8):
+            return np.rot90(rgb, k=-quarter_turns)
+
         input_height, input_width = rgb.shape[:2]
-        image_center = tuple(np.array(rgb.shape[1::-1]) / 2)
-        rot_mat = cv.getRotationMatrix2D(image_center, -degrees, 1.0)
-        rgb = cv.warpAffine(rgb, rot_mat, rgb.shape[1::-1], flags=cv.INTER_LINEAR)
-        aspect_ratio = input_height / input_width
-        angle = math.fabs(degrees) * math.pi / 180
-
-        if aspect_ratio < 1:
-            total_height = input_height
-            aspect_ratio = 1 / aspect_ratio
-            switch = True
-        else:
-            switch = False
-            total_height = input_width
-
-        w = total_height / (aspect_ratio * math.sin(angle) + math.cos(angle))
-        h = w * aspect_ratio
-        if switch:
-            w, h = h, w
-        crop_height = int((rgb.shape[0] - h) // 2)
-        crop_width = int((rgb.shape[1] - w) // 2)
-        rgb = rgb[
-            crop_height : rgb.shape[0] - crop_height,
-            crop_width : rgb.shape[1] - crop_width,
-        ]
+        center = (input_width / 2, input_height / 2)
+        rot_mat = cv.getRotationMatrix2D(center, -degrees, 1.0)
+        cos_angle = abs(rot_mat[0, 0])
+        sin_angle = abs(rot_mat[0, 1])
+        output_width = round(input_width * cos_angle + input_height * sin_angle)
+        output_height = round(input_height * cos_angle + input_width * sin_angle)
+        rot_mat[0, 2] += output_width / 2 - center[0]
+        rot_mat[1, 2] += output_height / 2 - center[1]
+        rgb = cv.warpAffine(
+            rgb,
+            rot_mat,
+            (output_width, output_height),
+            flags=cv.INTER_LINEAR,
+        )
+        inverse = cv.invertAffineTransform(rot_mat)
+        aspect = aspect or input_width / input_height
+        max_height = min(output_height, output_width / aspect)
+        max_width = max_height * aspect
+        sampling_margin = 2
+        low, high = 0.0, 1.0
+        for _ in range(32):
+            scale = (low + high) / 2
+            crop_width = max_width * scale
+            crop_height = max_height * scale
+            half_width = crop_width / 2
+            half_height = crop_height / 2
+            corners = np.array(
+                [
+                    [output_width / 2 - half_width, output_height / 2 - half_height, 1],
+                    [output_width / 2 + half_width, output_height / 2 - half_height, 1],
+                    [output_width / 2 - half_width, output_height / 2 + half_height, 1],
+                    [output_width / 2 + half_width, output_height / 2 + half_height, 1],
+                ]
+            )
+            source_corners = corners @ inverse.T
+            if (
+                np.all(source_corners[:, 0] >= sampling_margin)
+                and np.all(source_corners[:, 0] <= input_width - sampling_margin)
+                and np.all(source_corners[:, 1] >= sampling_margin)
+                and np.all(source_corners[:, 1] <= input_height - sampling_margin)
+            ):
+                low = scale
+            else:
+                high = scale
+        zoom = max(zoom, 1.0)
+        crop_width = int(max_width * low / zoom)
+        crop_height = int(max_height * low / zoom)
+        pan = max(-1, min(1, pan))
+        tilt = max(-1, min(1, tilt))
+        source_crop_size = np.abs(inverse[:, :2]) @ np.array([crop_width, crop_height])
+        max_source_shift = np.maximum(
+            (np.array([input_width, input_height]) - source_crop_size - 2 * sampling_margin) / 2,
+            0,
+        )
+        source_shift = np.array([pan, tilt]) * max_source_shift
+        output_shift = rot_mat[:, :2] @ source_shift
+        crop_center = np.array(
+            [
+                output_width / 2 + output_shift[0],
+                output_height / 2 + output_shift[1],
+            ]
+        )
+        left = round(crop_center[0] - crop_width / 2)
+        top = round(crop_center[1] - crop_height / 2)
+        rgb = rgb[top : top + crop_height, left : left + crop_width]
     return rgb
 
 
-def crop_image(rgb: np.ndarray, zoom=1, aspect=1.5, flip=False) -> np.ndarray:
-    """Crops rgb data to aspect ratio."""
+def crop_image(
+    rgb: np.ndarray,
+    zoom: Any = 1,  # noqa: ANN401
+    aspect: Any = 1.5,  # noqa: ANN401
+    flip: Any = False,  # noqa: ANN401
+    pan: Any = 0,  # noqa: ANN401
+    tilt: Any = 0,  # noqa: ANN401
+) -> np.ndarray:
+    """Crop RGB data to aspect ratio and pan/tilt within available image bounds."""
+    source = rgb
     x, y, _ = rgb.shape
+    source_top = 0
+    source_left = 0
     if flip:
         aspect = 1 / aspect
-    if x > y:
-        if x > aspect * y:
-            rgb = rgb[
-                math.ceil(x / 2 - y * aspect / 2) : math.ceil(x / 2 + y * aspect / 2),
-                :,
-                :,
-            ]
-        else:
-            rgb = rgb[
-                :,
-                math.ceil(y / 2 - x / aspect / 2) : math.ceil(y / 2 + x / aspect / 2),
-                :,
-            ]
-    elif y > aspect * x:
-        rgb = rgb[:, math.ceil(y / 2 - x * aspect / 2) : math.ceil(y / 2 + x * aspect / 2), :]
-    else:
-        rgb = rgb[math.ceil(x / 2 - y / aspect / 2) : math.ceil(x / 2 + y / aspect / 2), :, :]
+    if y / x > aspect:
+        crop_width = math.ceil(x * aspect)
+        source_left = (y - crop_width) // 2
+        rgb = rgb[:, source_left : source_left + crop_width, :]
+    elif y / x < aspect:
+        crop_height = math.ceil(y / aspect)
+        source_top = (x - crop_height) // 2
+        rgb = rgb[source_top : source_top + crop_height, :, :]
 
     if zoom > 1:
         x, y, _ = rgb.shape
         zoom_factor = (zoom - 1) / (2 * zoom)
-        x = math.ceil(zoom_factor * x)
-        y = math.ceil(zoom_factor * y)
-        rgb = rgb[x:-x, y:-y, :]
+        crop_top = math.ceil(zoom_factor * x)
+        crop_left = math.ceil(zoom_factor * y)
+        source_top += crop_top
+        source_left += crop_left
+        rgb = rgb[
+            crop_top : x - crop_top,
+            crop_left : y - crop_left,
+            :,
+        ]
 
-    return rgb
+    crop_height, crop_width = rgb.shape[:2]
+    source_height, source_width = source.shape[:2]
+    max_top = source_height - source_top - crop_height
+    max_left = source_width - source_left - crop_width
+    tilt = max(-1, min(1, tilt))
+    pan = max(-1, min(1, pan))
+    source_top += round((max_top if tilt >= 0 else source_top) * tilt)
+    source_left += round((max_left if pan >= 0 else source_left) * pan)
+
+    return source[
+        source_top : source_top + crop_height,
+        source_left : source_left + crop_width,
+        :,
+    ]
 
 
-def mtf_curve(logf, vals):
+def mtf_curve(logf: Any, vals: Any) -> Any:  # noqa: ANN401
     """Turn mtf values into an interpolated function on log space."""
 
-    def func(x):
+    def func(x: Any) -> Any:  # noqa: ANN401
         return np.interp(np.log1p(x), logf, vals, left=1, right=0)
 
     return func
 
 
-def compute_kernel_from_function(func, kernel_size_mm, pixel_size_mm):
+def compute_kernel_from_function(
+    func: Any,  # noqa: ANN401
+    kernel_size_mm: Any,  # noqa: ANN401
+    pixel_size_mm: Any,  # noqa: ANN401
+) -> Any:  # noqa: ANN401
     """Compute a convolution kernel from an MTF function."""
     kernel_size = round(kernel_size_mm / pixel_size_mm)
     if kernel_size % 2 == 0:
@@ -151,7 +231,7 @@ def convolve_2d(rgb: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     return rgb
 
 
-def mtf_kernel_layer(logf, vals, scale):
+def mtf_kernel_layer(logf: Any, vals: Any, scale: Any) -> Any:  # noqa: ANN401
     """Build a MTF convolution kernel for an image scale."""
     mtf_func = mtf_curve(np.asarray(logf), np.asarray(vals))
     kernel = compute_kernel_from_function(mtf_func, 0.1, 1 / scale)
@@ -161,10 +241,10 @@ def mtf_kernel_layer(logf, vals, scale):
 @lru_cache(maxsize=50)
 def mtf_kernel(
     stock: FilmSpectral,
-    scale,
+    scale: Any,  # noqa: ANN401
     sharpening_strength: float = 0.0,
     sharpening_sigma: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Cache a mtf convolution kernel."""
     kernel = np.stack(
         [mtf_kernel_layer(logf, vals, scale) for logf, vals in stock.mtf],
@@ -185,16 +265,16 @@ def film_sharpness(
     rgb: np.ndarray,
     stock: FilmSpectral,
     scale: float,
-    sharpening_strength,
-    sharpening_sigma,
-):
+    sharpening_strength: Any,  # noqa: ANN401
+    sharpening_sigma: Any,  # noqa: ANN401
+) -> Any:  # noqa: ANN401
     """Apply the sharpness and micro-contrast of a film stock ot an image."""
     kernel = mtf_kernel(stock, scale, sharpening_strength, sharpening_sigma)
     return convolve_2d(rgb, kernel)
 
 
 @njit
-def exponential_blur_kernel(size):
+def exponential_blur_kernel(size: Any) -> Any:  # noqa: ANN401
     """Compute an exponential blur kernel for halation."""
     radius = size / 2
     size = 2 * math.floor(math.ceil(size) / 2) + 1
@@ -222,7 +302,7 @@ def apply_grain(
     bw_grain: bool = False,
     adx: bool = True,
     grain_intensity: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Apply a grain filter to an image."""
     grain = generate_grain(
         rgb.shape, scale, grain_size_mm, bw_grain, cached=True, grain_sigma=grain_sigma
@@ -245,7 +325,7 @@ def compute_halation_kernel(
     halation_blue_factor: float = 0.0,
     halation_intensity: float = 1.0,
     bw: bool = False,
-):
+) -> Any:  # noqa: ANN401
     """Compute an RGB kernel for the halation effect."""
     if bw:
         halation_red_factor = halation_green_factor
@@ -288,11 +368,11 @@ def halation(
 
 
 def get_canvas_data(
-    shape,
+    shape: Any,  # noqa: ANN401
     canvas_mode: CANVAS_MODES,
     canvas_scale: float = 1.0,
     canvas_ratio: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Calculate the output canvas size, color, and offset."""
     if "white" in canvas_mode:
         canvas_color = (255, 255, 255)
@@ -341,7 +421,7 @@ def add_canvas(
     canvas_mode: CANVAS_MODES,
     canvas_scale: float = 1.0,
     canvas_ratio: float = 1.0,
-):
+) -> Any:  # noqa: ANN401
     """Add a background canvas to an image."""
     if canvas_mode == "No":
         return image
@@ -356,7 +436,11 @@ def add_canvas(
     return canvas.astype(dtype="uint8")
 
 
-def down_up_blur(image: np.ndarray, scale: int = 50, func: Callable | None = None):
+def down_up_blur(
+    image: np.ndarray,
+    scale: int = 50,
+    func: Callable[..., Any] | None = None,
+) -> Any:  # noqa: ANN401
     """Blur an image by downsampling and upsampling.
 
     This is very fast on CPU compared with accurate blur filters.
@@ -395,14 +479,14 @@ def burn(
     negative_film: FilmSpectral,
     highlight_burn: float,
     burn_scale: float,
-):
+) -> Any:  # noqa: ANN401
     """Simulate highlight burning in the log exposure stage.
 
     The burn amount is interpreted in stops: a value of 1.0 reduces fully burned
     highlights by one stop, 2.0 by two stops, and so on.
     """
 
-    def func(x):
+    def func(x: Any) -> Any:  # noqa: ANN401
         return np.clip(
             x - negative_film.log_H_ref[1 if len(negative_film.log_H_ref) > 1 else 0],
             0,
@@ -437,7 +521,7 @@ def gaussian_kernel_1d(size: int, sigma: float) -> np.ndarray:
 
 
 @njit(parallel=True)
-def blur_horizontal_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray):
+def blur_horizontal_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray) -> Any:  # noqa: ANN401
     """Horizontal blur with a mask."""
     h, w, c = image.shape
     k = kernel.shape[0] // 2
@@ -460,7 +544,7 @@ def blur_horizontal_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.
 
 
 @njit(parallel=True)
-def blur_vertical_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray):
+def blur_vertical_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.ndarray) -> Any:  # noqa: ANN401
     """Vertical blur with a mask."""
     h, w, c = image.shape
     k = kernel.shape[0] // 2
@@ -482,7 +566,7 @@ def blur_vertical_masked(image: np.ndarray, kernel: np.ndarray, blur_mask: np.nd
 
 
 @njit
-def gaussian_blur_separable_masked(image, kernel, blur_channels):
+def gaussian_blur_separable_masked(image: Any, kernel: Any, blur_channels: Any) -> Any:  # noqa: ANN401
     """Apply a separable Gaussian blur to selected channels.
 
     Parameters
@@ -501,7 +585,7 @@ def gaussian_blur_separable_masked(image, kernel, blur_channels):
 
 
 @njit(parallel=True)
-def XYZ_to_xyY(image: np.ndarray, eps: float = 1e-8):
+def XYZ_to_xyY(image: np.ndarray, eps: float = 1e-8) -> Any:  # noqa: ANN401
     """Convert CIE XYZ values to xyY."""
     h, w, _ = image.shape
     out = np.empty_like(image)
@@ -526,7 +610,7 @@ def XYZ_to_xyY(image: np.ndarray, eps: float = 1e-8):
 
 
 @njit(parallel=True)
-def xyY_to_XYZ(image: np.ndarray, eps: float = 1e-8):
+def xyY_to_XYZ(image: np.ndarray, eps: float = 1e-8) -> Any:  # noqa: ANN401
     """Convert CIE xyY values to XYZ."""
     h, w, _ = image.shape
     out = np.empty_like(image)
@@ -551,7 +635,7 @@ def xyY_to_XYZ(image: np.ndarray, eps: float = 1e-8):
 
 
 @njit
-def chroma_nr_filter(image: np.ndarray, size: int = 0):
+def chroma_nr_filter(image: np.ndarray, size: int = 0) -> Any:  # noqa: ANN401
     """Reduce chroma noise by blurring only color channels."""
     image = XYZ_to_xyY(image)
     size = int(size) * 2 + 1

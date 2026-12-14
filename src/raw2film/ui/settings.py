@@ -4,6 +4,7 @@ import contextlib
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 import PIL.ImageCms
 from PIL import ImageCms
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 class SettingsMixin:
     """Application, image, profile, and display settings for the main window."""
 
-    def save_settings_dialogue(self):
+    def save_settings_dialogue(self) -> None:
         """Prompt for a settings file name and save it."""
         filename, ok = QFileDialog.getSaveFileName(
             self, "Select file name", "raw2film_settings.json", "*.json"
@@ -32,12 +33,17 @@ class SettingsMixin:
         if ok:
             self.save_settings(filename)
 
-    def save_settings_directory(self, root="", src=None, **kwargs):
+    def save_settings_directory(
+        self,
+        root: Any = "",  # noqa: ANN401
+        src: Any = None,  # noqa: ANN401
+        **kwargs: Any,  # noqa: ANN401
+    ) -> None:
         """Save settings into the requested directory."""
         filename = root + "/raw2film_settings.json" if root else "raw2film_settings.json"
         self.save_settings(filename, src)
 
-    def save_settings(self, filename, src=None):
+    def save_settings(self, filename: Any, src: Any = None) -> None:  # noqa: ANN401
         """Write complete or image-specific settings to JSON."""
         if src is None:
             complete_dict = {
@@ -73,7 +79,7 @@ class SettingsMixin:
         with open(filename, "w") as f:
             json.dump(complete_dict, f)
 
-    def save_settings_system(self):
+    def save_settings_system(self) -> None:
         """Persist profile and image settings in application QSettings."""
         self.settings.setValue("profile_params", json.dumps(self.profile_params))
         self.settings.setValue(
@@ -81,7 +87,7 @@ class SettingsMixin:
             json.dumps(self._strip_internal_image_params(self.image_params)),
         )
 
-    def load_settings_system(self):
+    def load_settings_system(self) -> None:
         """Restore profile and image settings from persistent QSettings."""
         self.profile_params = json.loads(self.settings.value("profile_params", "{}"))
         self.image_params = json.loads(self.settings.value("image_params", "{}"))
@@ -91,21 +97,22 @@ class SettingsMixin:
         for profile in self.profile_params:
             if self.profile_selector.findText(profile) == -1:
                 self.profile_selector.addItem(profile)
+        self.refresh_profile_colors()
         self.sync_thumbnail_settings()
 
-    def load_settings_dialogue(self):
+    def load_settings_dialogue(self) -> None:
         """Prompt for a settings file and load it."""
         filename, ok = QFileDialog.getOpenFileName(self)
         if ok:
             self.load_settings(filename)
 
-    def load_settings_directory(self, root=""):
+    def load_settings_directory(self, root: Any = "") -> None:  # noqa: ANN401
         """Load settings from raw2film_settings.json in a directory."""
         filename = root + "/raw2film_settings.json" if root else "raw2film_settings.json"
         if Path(filename).is_file():
             self.load_settings(filename)
 
-    def load_settings(self, filename):
+    def load_settings(self, filename: Any) -> None:  # noqa: ANN401
         """Merge saved settings from a JSON file into the current session."""
         with open(filename) as f:
             complete_dict = json.load(f)
@@ -116,16 +123,17 @@ class SettingsMixin:
         for profile in self.profile_params:
             if self.profile_selector.findText(profile) == -1:
                 self.profile_selector.addItem(profile)
+        self.refresh_profile_colors()
         self.sync_thumbnail_settings()
 
-    def _strip_internal_image_params(self, image_params):
+    def _strip_internal_image_params(self, image_params: Any) -> Any:  # noqa: ANN401
         """Remove runtime-only image metadata before saving settings."""
         return {
             key: {k: v for k, v in params.items() if k != "_metadata_checked"}
             for key, params in image_params.items()
         }
 
-    def light_changed(self, value, light_name):
+    def light_changed(self, value: Any, light_name: Any) -> None:  # noqa: ANN401
         """Apply a changed print-light value to linked or individual lights."""
         if self.loading:
             return
@@ -144,17 +152,17 @@ class SettingsMixin:
         else:
             self.profile_changed(value, light_name)
 
-    def rotate_image(self, direction=1):
+    def rotate_image(self, direction: Any = 1) -> None:  # noqa: ANN401
         """Rotate the image clockwise or counterclockwise."""
         self.rotate_times = (self.rotate_times - direction) % 4
         self.setting_changed(self.rotate_times, "rotate_times")
 
-    def flip_image(self):
+    def flip_image(self) -> None:
         """Toggle horizontal image flipping."""
         self.flip = not self.flip
         self.setting_changed(self.flip, "flip")
 
-    def load_view_settings(self):
+    def load_view_settings(self) -> None:
         """Restore persisted preview, ICC, and lens settings."""
         display_icc_path = self.settings.value("display_icc", None)
         softproof_icc_path = self.settings.value("softproof_icc", None)
@@ -169,7 +177,7 @@ class SettingsMixin:
         if softproof_icc_path is not None:
             self.load_softproof_icc(softproof_icc_path)
 
-        def _to_bool(v):
+        def _to_bool(v: Any) -> Any:  # noqa: ANN401
             if v is None:
                 return False
             return str(v).lower() in ("1", "true", "yes")
@@ -201,7 +209,7 @@ class SettingsMixin:
         with contextlib.suppress(Exception):
             self.create_context()
 
-    def load_display_icc_dialog(self):
+    def load_display_icc_dialog(self) -> None:
         """Prompt for and load a display ICC profile."""
         icc_path, _ = QFileDialog.getOpenFileName(
             self,
@@ -215,7 +223,7 @@ class SettingsMixin:
         else:
             self.load_display_icc_button.setChecked(not self.load_display_icc_button.isChecked())
 
-    def load_display_icc(self, icc_path):
+    def load_display_icc(self, icc_path: Any) -> None:  # noqa: ANN401
         """Configure a display ICC profile and rebuild the transform."""
         self.display_icc_path = icc_path
 
@@ -226,7 +234,7 @@ class SettingsMixin:
 
         self.build_icc_transform()
 
-    def reset_display_icc(self):
+    def reset_display_icc(self) -> None:
         """Clear the display ICC profile and rebuild the transform."""
         self.display_icc_path = None
 
@@ -239,7 +247,7 @@ class SettingsMixin:
 
         self.parameter_changed()
 
-    def load_softproof_icc_dialog(self):
+    def load_softproof_icc_dialog(self) -> None:
         """Prompt for and load a soft-proof ICC profile."""
         icc_path, _ = QFileDialog.getOpenFileName(
             self,
@@ -255,7 +263,7 @@ class SettingsMixin:
                 not self.load_softproof_icc_button.isChecked()
             )
 
-    def load_softproof_icc(self, icc_path):
+    def load_softproof_icc(self, icc_path: Any) -> None:  # noqa: ANN401
         """Configure a soft-proof ICC profile and rebuild the transform."""
         self.softproof_icc_path = icc_path
 
@@ -266,7 +274,7 @@ class SettingsMixin:
 
         self.build_icc_transform()
 
-    def reset_softproof_icc(self):
+    def reset_softproof_icc(self) -> None:
         """Clear the soft-proof ICC profile and rebuild the transform."""
         self.softproof_icc_path = None
 
@@ -279,7 +287,7 @@ class SettingsMixin:
 
         self.parameter_changed()
 
-    def build_icc_transform(self):
+    def build_icc_transform(self) -> None:
         """Build or clear the display and soft-proof ICC transform."""
         flags = ImageCms.Flags.BLACKPOINTCOMPENSATION if self.icc_bpc else 0
         try:
@@ -324,7 +332,7 @@ class SettingsMixin:
             self.reset_softproof_icc()
             QTimer.singleShot(0, self.icc_loading_warning)
 
-    def set_display_intent(self, intent, build_transform=True):
+    def set_display_intent(self, intent: Any, build_transform: Any = True) -> None:  # noqa: ANN401
         """Apply a display rendering intent."""
         self.display_absolute_intent.setChecked(intent == "absolute")
         self.display_relative_intent.setChecked(intent == "relative")
@@ -349,7 +357,7 @@ class SettingsMixin:
 
             self.parameter_changed()
 
-    def set_softproof_intent(self, intent, build_transform=True):
+    def set_softproof_intent(self, intent: Any, build_transform: Any = True) -> None:  # noqa: ANN401
         """Apply a soft-proof rendering intent."""
         self.softproof_absolute_intent.setChecked(intent == "absolute")
         self.softproof_relative_intent.setChecked(intent == "relative")
@@ -370,7 +378,7 @@ class SettingsMixin:
 
             self.parameter_changed()
 
-    def toggle_gpu_processing(self, checked):
+    def toggle_gpu_processing(self, checked: Any) -> None:  # noqa: ANN401
         """Persist GPU processing and recreate the rendering context.
 
         Recreate the context so the GPU setting takes effect immediately.
@@ -380,12 +388,12 @@ class SettingsMixin:
             self.create_context()
         self.parameter_changed()
 
-    def toggle_half_res_preview(self, checked):
+    def toggle_half_res_preview(self, checked: Any) -> None:  # noqa: ANN401
         """Persist half-resolution preview choice and update the preview."""
         self.settings.setValue("half_res_preview", "1" if checked else "0")
         self.parameter_changed()
 
-    def toggle_full_preview(self, checked):
+    def toggle_full_preview(self, checked: Any) -> None:  # noqa: ANN401
         """Persist full-preview choice and update the preview.
 
         The full preview action previously only triggered a parameter update
@@ -395,12 +403,12 @@ class SettingsMixin:
         self.settings.setValue("full_preview", "1" if checked else "0")
         self.parameter_changed()
 
-    def toggle_auto_lens_correction(self, checked):
+    def toggle_auto_lens_correction(self, checked: Any) -> None:  # noqa: ANN401
         """Persist whether to auto-toggle lens correction for newly loaded images."""
         with contextlib.suppress(Exception):
             self.settings.setValue("auto_lens_correct", "1" if checked else "0")
 
-    def reload_lens_cam_data(self):
+    def reload_lens_cam_data(self) -> None:
         """Enable lens correction and reload camera and lens metadata.
 
         Update image parameters and trigger a re-render.
@@ -440,7 +448,7 @@ class SettingsMixin:
         self.load_image_params(src_short, src)
         self.parameter_changed(src)
 
-    def icc_loading_warning(self):
+    def icc_loading_warning(self) -> None:
         """Warn that saved ICC profiles could not be restored."""
         QMessageBox.information(
             self,

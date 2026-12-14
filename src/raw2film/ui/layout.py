@@ -1,5 +1,7 @@
 """Build the main window layout and menus."""
 
+from typing import Any
+
 from PySide6.QtCore import (
     QSize,
     Qt,
@@ -34,7 +36,7 @@ from raw2film.image_bar import ImageBar
 class WindowLayoutMixin:
     """Build the main window layout and menus."""
 
-    def _create_window_shell(self, filmstock_info):
+    def _create_window_shell(self, filmstock_info: Any) -> Any:  # noqa: ANN401
         self.histogram = QRenderWidget(update_mode="ondemand")
         self.histogram.setMinimumSize(QSize(256, 256))
         self.histogram.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -55,7 +57,7 @@ class WindowLayoutMixin:
         sidebar_settings.setLayout(side_layout)
         side_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        def create_line():
+        def create_line() -> Any:  # noqa: ANN401
             line = QFrame(self)
             line.setFrameShape(QFrame.Shape.HLine)
             line.setStyleSheet(f"background-color: {OUTLINE_COLOR};")
@@ -142,6 +144,10 @@ class WindowLayoutMixin:
         image_bar_container_layout = QVBoxLayout(image_bar_container)
         image_bar_container_layout.setContentsMargins(4, 4, 4, 4)
         image_bar_container_layout.addWidget(self.image_bar)
+        margins = image_bar_container_layout.contentsMargins()
+        image_bar_container.setMaximumHeight(
+            self.image_bar.maximumHeight() + margins.top() + margins.bottom()
+        )
 
         self.top_splitter = QSplitter()
         page_splitter.addWidget(self.top_splitter)
@@ -179,7 +185,7 @@ class WindowLayoutMixin:
             canvas_group,
         )
 
-    def _create_menus(self):
+    def _create_menus(self) -> None:
         menu = self.menuBar()
         file_menu = menu.addMenu("File")
         file_menu.setStyleSheet(THEME)

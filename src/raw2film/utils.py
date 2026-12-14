@@ -1,6 +1,7 @@
 """Additional utility functions."""
 
 from functools import cache
+from typing import Any
 
 import colour
 import cv2 as cv
@@ -12,18 +13,18 @@ from raw2film import data
 
 
 @cache
-def load_metadata(src):
+def load_metadata(src: Any) -> Any:  # noqa: ANN401
     """Load and cache image EXIF data."""
     with exiftool.ExifToolHelper() as et:
         metadata = et.get_metadata(src)[0]
     return metadata
 
 
-def find_data(metadata, db):
+def find_data(metadata: Any, db: Any) -> Any:  # noqa: ANN401
     """Search for camera and lens name in metadata."""
     cam, lens = None, None
 
-    def check_tags(metadata, tags, endings):
+    def check_tags(metadata: Any, tags: Any, endings: Any) -> Any:  # noqa: ANN401
         result = []
         for tag in tags:
             if tag in metadata:
@@ -80,7 +81,7 @@ def find_data(metadata, db):
     return cam, lens
 
 
-def add_metadata(et, src, metadata, exp_comp):
+def add_metadata(et: Any, src: Any, metadata: Any, exp_comp: Any) -> None:  # noqa: ANN401
     """Add metadata to an image file."""
     metadata = {
         key: metadata[key]
@@ -91,7 +92,7 @@ def add_metadata(et, src, metadata, exp_comp):
     et.set_tags([src], metadata, "-overwrite_original")
 
 
-def precompute_mix_table(red=None, green=None, blue=None):
+def precompute_mix_table(red: Any = None, green: Any = None, blue: Any = None) -> Any:  # noqa: ANN401
     """Precomputes a (2, 2, 2, 4) sRGB lookup table using linear blending.
 
     Indices match: mix_table[red_active, green_active, blue_active]
@@ -144,7 +145,11 @@ MIX_TABLE = precompute_mix_table()
 
 
 @njit
-def generate_histogram(image, mix_table=MIX_TABLE, height=100):
+def generate_histogram(
+    image: Any,  # noqa: ANN401
+    mix_table: Any = MIX_TABLE,  # noqa: ANN401
+    height: Any = 100,  # noqa: ANN401
+) -> Any:  # noqa: ANN401
     """Generate an RGB histogram using a precomputed uint8 blending lookup table.
 
     Parameters
@@ -225,7 +230,7 @@ def generate_histogram(image, mix_table=MIX_TABLE, height=100):
     return hist_img
 
 
-def resolution_scaling(image: np.ndarray, resolution) -> np.ndarray:
+def resolution_scaling(image: np.ndarray, resolution: Any) -> np.ndarray:  # noqa: ANN401
     """Scale an image to fit within the requested resolution."""
     h, w = image.shape[:2]
     h_factor = resolution[0] / h

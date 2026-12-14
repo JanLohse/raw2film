@@ -1,6 +1,7 @@
 """Main-window methods for preview."""
 
 import logging
+from typing import Any
 
 import numpy as np
 from PySide6.QtCore import (
@@ -19,7 +20,7 @@ logger = logging.getLogger(__name__)
 class PreviewMixin:
     """Preview rendering and worker coordination for the main window."""
 
-    def lights_changed(self, value):
+    def lights_changed(self, value: Any) -> None:  # noqa: ANN401
         """Update linked or independent color-light controls."""
         if self.link_lights.isChecked():
             if (
@@ -36,33 +37,46 @@ class PreviewMixin:
         else:
             self.parameter_changed()
 
-    def print_output(self, s):
+    def print_output(self, s: Any) -> None:  # noqa: ANN401
         """Handle an output status callback."""
         return
 
-    def update_finished(self):
+    def update_finished(self) -> None:
         """Restart queued preview work after a worker finishes."""
         self.running = False
-        if self.waiting:
+        if self._pending_image_load is not None:
+            function, args, kwargs = self._pending_image_load
+            self._pending_image_load = None
+            self.start_worker(function, *args, **kwargs)
+        elif self.waiting:
             self.waiting = False
             self.create_context()
             self.start_worker(self.update_preview)
 
-    def progress_fn(self, n):
+    def progress_fn(self, n: Any) -> None:  # noqa: ANN401
         """Accept a worker progress update."""
         return
 
-    def parameter_changed(self, src=None):
+    def parameter_changed(self, src: Any = None) -> None:  # noqa: ANN401
         """Schedule preview reprocessing after a parameter change."""
         if self.active:
             self.create_context()
             self.start_worker(self.update_preview, src=src)
 
-    def start_worker(self, function, semaphore=True, *args, **kwargs):
+    def start_worker(
+        self,
+        function: Any,  # noqa: ANN401
+        semaphore: Any = True,  # noqa: ANN401
+        *args: Any,  # noqa: ANN401
+        **kwargs: Any,  # noqa: ANN401
+    ) -> None:
         """Start a QRunnable while preventing duplicate processing."""
         if semaphore:
             if self.running:
-                self.waiting = True
+                if function == self.load_image_process:
+                    self._pending_image_load = (function, args, kwargs)
+                else:
+                    self.waiting = True
                 return
             else:
                 self.running = True
@@ -76,7 +90,7 @@ class PreviewMixin:
         image: np.ndarray,
         full_height: int,
         full_width: int,
-    ):
+    ) -> None:
         """Render an RGB image into a bitmap-sized preview canvas."""
         image = np.ascontiguousarray(image)
 
@@ -105,7 +119,7 @@ class PreviewMixin:
 
         self.image_context.set_bitmap(canvas_rgba)
 
-    def update_preview(self, src=None, *args, **kwargs):
+    def update_preview(self, src: Any = None, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
         """Process and draw the selected or explicitly supplied image."""
         if src is None:
             if self.image_bar.current_image() is None:
@@ -167,7 +181,7 @@ class PreviewMixin:
         self.image.request_draw()
         self.image.setToolTip(src)
 
-    def setup_image_params(self, src, full_src=None):
+    def setup_image_params(self, src: Any, full_src: Any = None) -> Any:  # noqa: ANN401
         """Merge default and saved parameters for an image."""
         src_short = src.split("/")[-1]
         image_params = {**self.dflt_img_params, **self.image_params[src_short]}
@@ -176,7 +190,7 @@ class PreviewMixin:
 
     def _build_processing_params(
         self, src: str, auto_lens_correct: bool, resolution: int | None
-    ) -> tuple[dict, dict]:
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Centralized parameter setup and validation logic."""
         src_short = src.split("/")[-1]
 

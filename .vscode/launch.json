@@ -1,0 +1,14 @@
+
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run Raw2film",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "raw2film",
+            "console": "integratedTerminal",
+            "justMyCode": true
+        }
+    ]
+}
