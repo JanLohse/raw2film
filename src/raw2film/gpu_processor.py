@@ -393,7 +393,14 @@ class GpuProcessor:
     ) -> None:
         """Upload the dye-inhibition matrix and film density limits."""
         matrix_f32 = matrix.astype(np.float32, copy=False)
-        d_max_f32 = np.asarray(d_max, dtype=np.float32).reshape(3)
+
+        d_max_f32 = np.asarray(d_max, dtype=np.float32).reshape(-1)
+
+        if d_max_f32.size == 1:
+            # B&W films have a single density limit shared by all channels.
+            d_max_f32 = np.repeat(d_max_f32, 3)
+        elif d_max_f32.size != 3:
+            raise ValueError(f"Expected d_max to contain 1 or 3 values, got {d_max_f32.size}")
         matrix_data = struct.pack(
             "fffIfffIfffIfffI",
             matrix_f32[0, 0],

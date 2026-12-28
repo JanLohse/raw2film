@@ -1,14 +1,16 @@
-
 {
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Run Raw2film",
+            "name": "Run Raw2Film",
             "type": "debugpy",
             "request": "launch",
             "module": "raw2film",
             "console": "integratedTerminal",
-            "justMyCode": true
+            "justMyCode": true,
+            "env": {
+                "APP_ENV": "development"
+            }
         }
     ]
 }
