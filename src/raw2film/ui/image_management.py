@@ -477,10 +477,10 @@ class ImageManagementMixin:
 
             if "profile" not in ip:
                 ip["profile"] = self.profile_selector.currentText()
-            thumbnail_profiles[src_short] = ip.get("profile", "Default")
             if "exp_kelvin" not in ip:
                 ip["exp_kelvin"] = self.exp_wb.getValue()
             ip[key] = value
+            thumbnail_profiles[src_short] = ip.get("profile", "Default")
 
         if to_metadata:
             # Run metadata extraction asynchronously so the UI remains
