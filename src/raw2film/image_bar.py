@@ -280,6 +280,18 @@ class ImageBar(QScrollArea):
             lambda: self.arrow_pressed("left", shift=True),
             "Extend selection left",
         )
+        create_shortcut("Home", lambda: self.select_boundary("first"), "First image")
+        create_shortcut(
+            "Shift+Home",
+            lambda: self.select_boundary("first", shift=True),
+            "Extend selection to first image",
+        )
+        create_shortcut("End", lambda: self.select_boundary("last"), "Last image")
+        create_shortcut(
+            "Shift+End",
+            lambda: self.select_boundary("last", shift=True),
+            "Extend selection to last image",
+        )
 
         self.horizontalScrollBar().valueChanged.connect(self.check_visible)
         self.horizontalScrollBar().rangeChanged.connect(self.check_visible)
@@ -679,3 +691,25 @@ class ImageBar(QScrollArea):
                 label.failed = True
                 break
         self._dispatch_thumbnail_loads()
+
+    def select_boundary(self, boundary: str, shift: bool = False) -> None:
+        """Select the first or last image in the bar."""
+        if not self.image_labels:
+            return
+
+        target_index = 0 if boundary == "first" else len(self.image_labels) - 1
+        target_label = self.image_labels[target_index]
+
+        if shift and self.selected_label is not None and self.selected_label != target_label:
+            selected_index = self.image_labels.index(self.selected_label)
+            previous_highlights = self.highlighted_labels
+            self.highlighted_labels = {
+                self.image_labels[index]
+                for index in range(
+                    min(selected_index, target_index),
+                    max(selected_index, target_index) + 1,
+                )
+            }
+            self._refresh_thumbnail_states(previous_highlights ^ self.highlighted_labels)
+
+        self.select_image(target_label)
